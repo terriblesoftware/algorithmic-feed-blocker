@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Algorithmic Feed Blocker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="simple-hero">
+      <h1>Algorithmic Feed Blocker Settings</h1>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="label">Notice</p>
+          <p class="hint">Toggle and set auto-hide.</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggleNotice">
+          <span class="slider" aria-hidden="true"></span>
+        </label>
+      </div>
+      <label class="row">
+        <span>Hide after (seconds)</span>
+        <input type="number" id="duration" min="0" step="1">
+      </label>
+      <p class="hint">Use 0 to keep the notice always visible.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <p class="label">YouTube Shorts</p>
+      </div>
+      <div class="stack">
+        <label class="row">
+          <input type="radio" name="shortsMode" value="prompt" checked>
+          <span>Ask before opening a short</span>
+        </label>
+        <label class="row">
+          <input type="radio" name="shortsMode" value="home">
+          <span>Always send shorts to homepage</span>
+        </label>
+        <label class="row">
+          <input type="radio" name="shortsMode" value="watch">
+          <span>Always open shorts in regular player</span>
+        </label>
+      </div>
+      <label class="row">
+        <span>Prompt duration (seconds)</span>
+        <input type="number" id="shortsPromptDuration" min="1" step="1">
+      </label>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <p class="label">Theme</p>
+      </div>
+      <div class="stack">
+        <label class="row">
+          <input type="radio" name="theme" value="system" checked>
+          <span>Follow system</span>
+        </label>
+        <label class="row">
+          <input type="radio" name="theme" value="light">
+          <span>Light</span>
+        </label>
+        <label class="row">
+          <input type="radio" name="theme" value="dark">
+          <span>Dark</span>
+        </label>
+      </div>
+    </section>
+
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
