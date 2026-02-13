@@ -28,8 +28,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
    - `update()` runs host handler and updates notice/attributes.
    - Heartbeat intervals: 1.2s steady plus a 200ms burst for the first 5s after init to catch SPA churn.
    - A `MutationObserver` on `documentElement` subtree triggers `scheduleUpdate` (rAF-throttled).
-   - Navigation hooks: `pageshow`, `popstate`, `hashchange`, `DOMContentLoaded`, `readystatechange`, and patched `history.pushState/replaceState` call `startNavHold` (adds `data-algoblock-navhold`) and prime blocking to avoid flashes during SPA route changes.
-   - `beforeunload` cleans intervals/observer.
+   - Navigation hooks: `pageshow`, `popstate`, `hashchange`, `DOMContentLoaded`, and `readystatechange` trigger updates during SPA transitions.
 5. Settings are loaded from `browser.storage.local` before starting intervals; storage `onChanged` listener reapplies settings and re-runs `update`. Fallback to defaults if storage is unavailable.
 6. `primeBlocking()` sets all relevant `data-algoblock-*` attributes for the detected host immediately on load/nav to hide feeds before handler logic finishes.
 
@@ -37,7 +36,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 - `setAttr(name, active)`: toggles empty data attributes on `documentElement`; CSS uses these to hide specific host elements.
 - `injectStyle(id, css)`: ensures a single `<style>` tag with the provided CSS is attached to `documentElement`.
 - `selectorRules.ts`: rule engine that can `hide`, `remove`, or `stop-media` for elements targeted by chainable steps (`select`, `parent`, `children`, `closest`, etc.).
-- Marker attributes: `data-algoblock-x-for-you`, `data-algoblock-reddit-home`, `data-algoblock-youtube-home`, `data-algoblock-youtube-watch`, `data-algoblock-youtube-shorts`, `data-algoblock-tiktok-recs`, `data-algoblock-instagram-feed`, `data-algoblock-navhold`.
+- Marker attributes: `data-algoblock-x-for-you`, `data-algoblock-reddit-home`, `data-algoblock-youtube-home`, `data-algoblock-youtube-watch`, `data-algoblock-youtube-shorts`, `data-algoblock-tiktok-recs`, `data-algoblock-instagram-feed`.
 
 ## Host handlers (return status message or empty string)
 - **X/Twitter (`hosts/x.ts`)**: Detects home timeline and whether the active tab is “Following”; blocks (sets `data-algoblock-x-for-you`) unless on Following. Applies removal rules (see `hostRules.ts`) to prevent bleed-through. Message: `“For You blocked.”`
@@ -53,7 +52,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 ## Styling (`src/style.ts`)
 - Notice: dark pill centered at top with high z-index; hidden via `.hidden`.
 - Shorts prompt: fixed top-right card with progress bar, Open/Dismiss buttons, and auto-hide animation tied to prompt duration.
-- Host CSS selectors hide feed containers, timelines, Shorts components, Reddit sort UIs, TikTok feeds/sidebars/skeletons, Instagram feed roots, and applies `data-algoblock-navhold` to temporarily hide YouTube content during nav holds.
+- Host CSS selectors hide feed containers, timelines, Shorts components, Reddit sort UIs, TikTok feeds/sidebars/skeletons, and Instagram feed roots.
 
 ## Settings and popup
 - Settings schema (`settings.ts` & popup):
@@ -74,7 +73,6 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 - Temporary install: load `manifest.json` via `about:debugging#/runtime/this-firefox` in Firefox. The packaged `.xpi` is also present for quick loading.
 
 ## Notable implementation details / gotchas
-- `navHold` window (default 1200ms) hides YouTube containers during SPA navigation to prevent recommendation flashes; it is extended on nav events and patched history calls.
 - `suppressed` notice logic prevents repeated re-show of the same message immediately after auto-hide.
 - The `stop-media` rule action aggressively clears sources to prevent autoplay audio even if elements briefly appear.
 - Shorts flow uses `sessionStorage` so pending IDs are per-tab and cleared once handled.

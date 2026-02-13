@@ -12,11 +12,7 @@ notice.className = "algoblock-hidden";
 let lastNotice = "";
 let suppressed = "";
 let hideTimer: number | null = null;
-let navHoldUntil = 0;
 let scheduled = false;
-let interval: number | null = null;
-let quickInterval: number | null = null;
-let observer: MutationObserver | null = null;
 let settingsReady: Promise<void> | null = null;
 let mediaListener: MediaQueryList | null = null;
 
@@ -93,7 +89,7 @@ function primeBlocking() {
 function clearFlags() {
   const root = document.documentElement || document.body || document.head;
   if (!root) return;
-  [...allHostFlags, "data-algoblock-navhold"].forEach((a) => root.removeAttribute(a));
+  allHostFlags.forEach((a) => root.removeAttribute(a));
   setNotice("");
 }
 
@@ -102,14 +98,6 @@ function update() {
     loadSettingsOnce().then(() => scheduleUpdate());
     return;
   }
-  const now = performance.now();
-  const navHolding = now < navHoldUntil;
-  setAttr("data-algoblock-navhold", navHolding);
-  if (navHolding) {
-    primeBlocking();
-    return;
-  }
-
   if (!activeHost) {
     clearFlags();
     return;
@@ -130,21 +118,16 @@ function scheduleUpdate() {
   });
 }
 
-function startNavHold(ms = 1200) {
-  navHoldUntil = Math.max(navHoldUntil, performance.now() + ms);
-}
-
 function init() {
   primeBlocking();
   loadSettingsOnce().then(() => {
     update();
-    interval = window.setInterval(update, 1200);
-    quickInterval = window.setInterval(update, 200);
+    window.setInterval(update, 1200);
+    const quickInterval = window.setInterval(update, 200);
     window.setTimeout(() => {
-      if (quickInterval) clearInterval(quickInterval);
-      quickInterval = null;
+      clearInterval(quickInterval);
     }, 5000);
-    observer = new MutationObserver(() => scheduleUpdate());
+    const observer = new MutationObserver(() => scheduleUpdate());
     const root = document.documentElement || document.body || document.head;
     if (root) observer.observe(root, { childList: true, subtree: true });
   });
@@ -159,7 +142,6 @@ function init() {
   });
 
   const preNavUpdate = () => {
-    startNavHold();
     update();
   };
 
@@ -169,26 +151,6 @@ function init() {
 
   document.addEventListener("readystatechange", preNavUpdate);
 
-  ["pushState", "replaceState"].forEach((method) => {
-    const original: any = (history as any)[method];
-    if (typeof original !== "function") return;
-    (history as any)[method] = function (...args: any[]) {
-      primeBlocking();
-      startNavHold();
-      const result = original.apply(this, args);
-      update();
-      window.dispatchEvent(new Event("locationchange"));
-      return result;
-    };
-  });
-
-  window.addEventListener("locationchange", preNavUpdate);
-
-  window.addEventListener("beforeunload", () => {
-    if (interval) clearInterval(interval);
-    if (quickInterval) clearInterval(quickInterval!);
-    if (observer) observer.disconnect();
-  });
 }
 
 init();
