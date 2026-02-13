@@ -21,10 +21,10 @@ This project is intentionally AI-assisted ("vibe coded"). See `overview.md` for 
 
 ## How it works (high level)
 - **Host routing** is in `src/hostRegistry.ts` (matchers, prime flags, handler wiring).
-- **Rule engine** is in `src/selectorRules.ts` and supports chainable steps
-  (`select`, `parent`, `children`, `closest`, `filter`, `first`, `last`, `nth`) with actions
-  (`hide`, `remove`, `stop-media`).
-- **Selectors** live in `src/hostRules.ts` to keep host handlers thin and data-driven.
+- **Rule engine + monad builder** are in `src/selectorRules.ts`. The `m()` builder supports
+  chainable steps (`select`, `parent`, `children`, `closest`, `filter`, `first`, `last`, `nth`)
+  and actions (`hide`, `remove`, `stopMedia`, `removeFirstChild`, `once`, `whenState`).
+- **Selectors** live in `src/hostRules.ts` using the fluent monad syntax, keeping host handlers thin.
 - **CSS flags** (`data-algoblock-*`) hide major surfaces without JS-heavy DOM traversal.
 
 ## Settings (popup)

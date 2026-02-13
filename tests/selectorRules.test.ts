@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actions, applyRules, rule, steps } from "../src/selectorRules";
+import { actions, applyRules, rule, steps, m } from "../src/selectorRules";
 
 type AttrMap = Record<string, string>;
 
@@ -24,6 +24,10 @@ class TestElement {
         this.styleMap[name] = value;
       }
     };
+  }
+
+  get firstElementChild() {
+    return this.childrenList[0] ?? null;
   }
 
   append(child: TestElement) {
@@ -68,6 +72,14 @@ class TestElement {
     if (!this.parentElement) return;
     this.parentElement.childrenList = this.parentElement.childrenList.filter((child) => child !== this);
     this.parentElement = null;
+  }
+
+  getAttribute(name: string) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
+  }
+
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
   }
 
   removeAttribute(name: string) {
@@ -229,4 +241,19 @@ test("stop-media action pauses and clears media sources", () => {
   assert.equal(video.currentTime, 0);
   assert.equal(video.src, "");
   assert.equal(video.loaded, true);
+});
+
+test("once action runs only once per element", () => {
+  const { root, content, card, secondary } = buildTree();
+  (globalThis as any).document = new TestDocument(root);
+  (globalThis as any).HTMLElement = TestElement;
+
+  const prune = m().select("#content").once("tabs-pruned", (chain) => chain.removeFirstChild()).build();
+  applyRules(prune);
+  assert.equal(card.parentElement, null);
+  assert.equal(content.childrenList[0]?.id, "secondary");
+  assert.equal(content.getAttribute("data-algoblock-state-tabs-pruned"), "done");
+
+  applyRules(prune);
+  assert.equal(content.childrenList[0]?.id, "secondary");
 });

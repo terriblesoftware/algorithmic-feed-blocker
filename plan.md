@@ -11,7 +11,7 @@ Note: Current plans live in `ROADMAP.md`. This document reflects the original mo
 ## Architecture (modules → bundled `content.js`)
 - `settings.ts`: typed settings/defaults; async load (await before first update); change listener.
 - `dom.ts`: `setAttr`, `appendToRoot`, `injectStyle` helpers.
-- `selectorRules.ts`: chainable selector rules for hide/remove/stop-media actions.
+- `selectorRules.ts`: chainable selector rules + monad builder with stateful actions.
 - `hostRules.ts`: per-host selector rule sets.
 - `hostRegistry.ts`: host detection + prime flags + handler wiring.
 - `location.ts`: normalized `pathname` helper.

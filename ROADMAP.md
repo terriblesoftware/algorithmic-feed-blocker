@@ -9,7 +9,7 @@
 ## Near-term (next release)
 - Selector config v1 (done):
   - Per-host selectors live in `src/hostRules.ts`.
-  - Chainable rule steps allow parent/closest/children targeting in `src/selectorRules.ts`.
+  - Chainable rule steps + monad builder (`m()`) live in `src/selectorRules.ts`.
   - Host handlers decide *when* to apply rules.
  - TypeScript strictness and build pipeline are in place (`npm run build` uses typecheck + esbuild).
 

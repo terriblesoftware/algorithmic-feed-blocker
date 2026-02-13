@@ -9,7 +9,13 @@ export type RuleStep =
   | { type: "last" }
   | { type: "nth"; index: number };
 
-export type RuleAction = { type: "hide" } | { type: "remove" } | { type: "stop-media" };
+export type RuleAction =
+  | { type: "hide" }
+  | { type: "remove" }
+  | { type: "stop-media" }
+  | { type: "remove-first-child" }
+  | { type: "set-state"; key: string; value: string }
+  | { type: "when-state"; key: string; equals: string | null; action?: RuleAction; set?: string };
 
 export interface Rule {
   steps: RuleStep[];
@@ -22,6 +28,97 @@ export const rule = (steps: RuleStep[], action: RuleAction, name?: string): Rule
   action,
   name
 });
+
+class RuleBuilder {
+  private readonly stepsList: RuleStep[];
+  private readonly actionList: RuleAction[];
+
+  constructor(steps: RuleStep[] = [], actions: RuleAction[] = []) {
+    this.stepsList = steps;
+    this.actionList = actions;
+  }
+
+  private withStep(step: RuleStep) {
+    return new RuleBuilder([...this.stepsList, step], this.actionList);
+  }
+
+  private withAction(action: RuleAction) {
+    return new RuleBuilder(this.stepsList, [...this.actionList, action]);
+  }
+
+  root() {
+    return new RuleBuilder([], this.actionList);
+  }
+
+  select(selector: string) {
+    return this.withStep({ type: "select", selector });
+  }
+
+  children(selector?: string) {
+    return this.withStep({ type: "children", selector });
+  }
+
+  parent(levels = 1) {
+    return this.withStep({ type: "parent", levels });
+  }
+
+  closest(selector: string) {
+    return this.withStep({ type: "closest", selector });
+  }
+
+  filter(selector: string) {
+    return this.withStep({ type: "filter", selector });
+  }
+
+  first() {
+    return this.withStep({ type: "first" });
+  }
+
+  last() {
+    return this.withStep({ type: "last" });
+  }
+
+  nth(index: number) {
+    return this.withStep({ type: "nth", index });
+  }
+
+  hide() {
+    return this.withAction(actions.hide());
+  }
+
+  remove() {
+    return this.withAction(actions.remove());
+  }
+
+  stopMedia() {
+    return this.withAction(actions.stopMedia());
+  }
+
+  removeFirstChild() {
+    return this.withAction(actions.removeFirstChild());
+  }
+
+  setState(key: string, value: string) {
+    return this.withAction(actions.setState(key, value));
+  }
+
+  whenState(key: string, equals: string | null, fn: (m: RuleBuilder) => RuleBuilder, set?: string) {
+    const branch = fn(this);
+    const action = actions.whenState(key, equals, branch.actionList[branch.actionList.length - 1], set);
+    return this.withAction(action);
+  }
+
+  once(key: string, fn: (m: RuleBuilder) => RuleBuilder, value = "done") {
+    return this.whenState(key, null, fn, value);
+  }
+
+  build(name?: string): Rule[] {
+    if (!this.actionList.length) return [];
+    return this.actionList.map((action) => rule(this.stepsList, action, name));
+  }
+}
+
+export const m = () => new RuleBuilder();
 
 export const steps = {
   select: (selector: string): RuleStep => ({ type: "select", selector }),
@@ -37,7 +134,23 @@ export const steps = {
 export const actions = {
   hide: (): RuleAction => ({ type: "hide" }),
   remove: (): RuleAction => ({ type: "remove" }),
-  stopMedia: (): RuleAction => ({ type: "stop-media" })
+  stopMedia: (): RuleAction => ({ type: "stop-media" }),
+  removeFirstChild: (): RuleAction => ({ type: "remove-first-child" }),
+  setState: (key: string, value: string): RuleAction => ({ type: "set-state", key, value }),
+  whenState: (key: string, equals: string | null, action?: RuleAction, set?: string): RuleAction => ({
+    type: "when-state",
+    key,
+    equals,
+    action,
+    set
+  }),
+  once: (key: string, action: RuleAction, value = "done"): RuleAction => ({
+    type: "when-state",
+    key,
+    equals: null,
+    action,
+    set: value
+  })
 };
 
 const toArray = <T extends Element>(list: ArrayLike<T>): T[] => Array.from(list);
@@ -152,12 +265,43 @@ const hideElements = (elements: Element[]) => {
   });
 };
 
+const removeFirstChildElements = (elements: Element[]) => {
+  elements.forEach((el) => {
+    try {
+      const first = (el as Element).firstElementChild;
+      if (first) first.remove();
+    } catch (_) {}
+  });
+};
+
 const removeElements = (elements: Element[]) => {
   elements.forEach((el) => {
     try {
       el.remove();
     } catch (_) {}
   });
+};
+
+const sanitizeStateKey = (key: string) =>
+  (key || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-");
+
+const stateAttr = (key: string) => `data-algoblock-state-${sanitizeStateKey(key)}`;
+
+const getState = (el: Element, key: string): string | null => {
+  try {
+    return el.getAttribute(stateAttr(key));
+  } catch (_) {
+    return null;
+  }
+};
+
+const setState = (el: Element, key: string, value: string) => {
+  try {
+    el.setAttribute(stateAttr(key), value);
+  } catch (_) {}
 };
 
 // Aggressively stop autoplay: pause, mute, clear sources, and reload.
@@ -175,12 +319,26 @@ const stopMediaElements = (elements: Element[]) => {
   });
 };
 
+const applyAction = (elements: Element[], action: RuleAction) => {
+  if (action.type === "hide") hideElements(elements);
+  else if (action.type === "remove") removeElements(elements);
+  else if (action.type === "stop-media") stopMediaElements(elements);
+  else if (action.type === "remove-first-child") removeFirstChildElements(elements);
+  else if (action.type === "set-state") elements.forEach((el) => setState(el, action.key, action.value));
+  else if (action.type === "when-state") {
+    elements.forEach((el) => {
+      const current = getState(el, action.key);
+      if (current !== action.equals) return;
+      if (action.action) applyAction([el], action.action);
+      if (typeof action.set !== "undefined") setState(el, action.key, action.set);
+    });
+  }
+};
+
 export const applyRules = (rules: Rule[]) => {
   for (const r of rules) {
     const targets = resolveSteps(r.steps);
     if (!targets.length) continue;
-    if (r.action.type === "hide") hideElements(targets);
-    else if (r.action.type === "remove") removeElements(targets);
-    else if (r.action.type === "stop-media") stopMediaElements(targets);
+    applyAction(targets, r.action);
   }
 };

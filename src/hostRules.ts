@@ -1,4 +1,4 @@
-import { actions, rule, Rule, steps } from "./selectorRules";
+import { Rule, m } from "./selectorRules";
 
 // Keep selectors centralized; add chain steps here rather than in host handlers.
 
@@ -27,18 +27,35 @@ const youtubeHomeStopSelectors = ["video", "audio"];
 
 const tiktokStopSelectors = ["video", "audio", "canvas"];
 
-export const xRules: { removeOnBlock: Rule[] } = {
-  removeOnBlock: [rule([steps.select(join(xRemoveSelectors))], actions.remove())]
+const xTrendingScope = '[aria-label="Trending"]';
+
+export const xRules: { removeOnBlock: Rule[]; removeExplore: Rule[]; removeTrending: Rule[] } = {
+  removeOnBlock: [
+    ...m().select(join(xRemoveSelectors)).remove().build(),
+    ...m().select('[aria-label="Timeline: Your Home Timeline"]').parent(2).remove().build(),
+    ...m().select('[aria-label="Home timeline"]').once("tabs-pruned", (chain) => chain.removeFirstChild()).build()
+  ],
+  removeExplore: [
+    ...m().select('[aria-label="Timeline: Explore"]').parent(2).remove().build(),
+    ...m().select('[aria-label="Home timeline"]').select("nav").remove().build(),
+    ...m().select('[aria-label="Loading timeline"]').remove().build()
+  ],
+  removeTrending: [
+    ...m().select(xTrendingScope).select('[aria-label="Subscribe to Premium"]').parent(2).remove().build(),
+    ...m().select(xTrendingScope).select('[data-testid="news_sidebar"]').parent(1).remove().build(),
+    ...m().select(xTrendingScope).select('[aria-label="Timeline: Trending now"]').parent(2).remove().build(),
+    ...m().select(xTrendingScope).select('[aria-label="Who to follow"]').parent(2).remove().build()
+  ]
 };
 
 export const redditRules: { removeOnFront: Rule[] } = {
-  removeOnFront: [rule([steps.select(join(redditRemoveSelectors))], actions.remove())]
+  removeOnFront: [...m().select(join(redditRemoveSelectors)).remove().build()]
 };
 
 export const youtubeRules: { home: Rule[] } = {
   home: [
-    rule([steps.select(join(youtubeHomeRemoveSelectors))], actions.remove()),
-    rule([steps.select(join(youtubeHomeStopSelectors))], actions.stopMedia())
+    ...m().select(join(youtubeHomeRemoveSelectors)).remove().build(),
+    ...m().select(join(youtubeHomeStopSelectors)).stopMedia().build()
   ]
 };
 
@@ -49,9 +66,9 @@ const youtubeWatchRemoveSelectors = [
 ];
 
 export const youtubeWatchRules: { watch: Rule[] } = {
-  watch: [rule([steps.select(join(youtubeWatchRemoveSelectors))], actions.remove())]
+  watch: [...m().select(join(youtubeWatchRemoveSelectors)).remove().build()]
 };
 
 export const tiktokRules: { forYou: Rule[] } = {
-  forYou: [rule([steps.select(join(tiktokStopSelectors))], actions.stopMedia())]
+  forYou: [...m().select(join(tiktokStopSelectors)).stopMedia().build()]
 };

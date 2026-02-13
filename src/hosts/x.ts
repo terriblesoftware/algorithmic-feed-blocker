@@ -4,6 +4,7 @@ import { xRules } from "../hostRules";
 
 export function handleX(): string {
   const isHome = location.pathname === "/" || location.pathname.startsWith("/home");
+  const isExplore = location.pathname.startsWith("/explore");
   let shouldBlock = false;
   if (isHome) {
     const activeTab = document.querySelector('a[role="tab"][aria-selected="true"]');
@@ -13,6 +14,8 @@ export function handleX(): string {
     } else shouldBlock = true;
   }
   setAttr("data-algoblock-x-for-you", shouldBlock);
+  applyRules(xRules.removeTrending);
+  if (isExplore) applyRules(xRules.removeExplore);
   if (shouldBlock) {
     applyRules(xRules.removeOnBlock);
   }

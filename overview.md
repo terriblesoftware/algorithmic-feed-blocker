@@ -12,7 +12,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
   - `settings.ts`: defaults, load/save wiring to `browser.storage.local`, and in-memory settings cache.
   - `prompt.ts`: lightweight in-page prompt component (used for YouTube Shorts flow).
   - `location.ts`: URL helpers (normalized `pathname`).
-  - `selectorRules.ts`: selector rule engine (chainable steps + hide/remove/stop actions).
+  - `selectorRules.ts`: rule engine + monad builder (`m()`) with chainable steps and stateful actions.
   - `hostRules.ts`: per-host rule sets (selectors for remove/stop actions).
   - `hostRegistry.ts`: host detection + prime flags + handler wiring.
   - `hosts/`: per-site handlers (`youtube.ts`, `x.ts`, `reddit.ts`, `tiktok.ts`, `instagram.ts`).
@@ -35,7 +35,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 ## DOM utilities and markers
 - `setAttr(name, active)`: toggles empty data attributes on `documentElement`; CSS uses these to hide specific host elements.
 - `injectStyle(id, css)`: ensures a single `<style>` tag with the provided CSS is attached to `documentElement`.
-- `selectorRules.ts`: rule engine that can `hide`, `remove`, or `stop-media` for elements targeted by chainable steps (`select`, `parent`, `children`, `closest`, etc.).
+- `selectorRules.ts`: rule engine + monad builder with chainable steps and stateful actions (`once`, `whenState`).
 - Marker attributes: `data-algoblock-x-for-you`, `data-algoblock-reddit-home`, `data-algoblock-youtube-home`, `data-algoblock-youtube-watch`, `data-algoblock-youtube-shorts`, `data-algoblock-tiktok-recs`, `data-algoblock-instagram-feed`.
 
 ## Host handlers (return status message or empty string)
