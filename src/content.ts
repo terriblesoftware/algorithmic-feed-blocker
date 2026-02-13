@@ -1,24 +1,10 @@
 import { css } from "./style";
 import { injectStyle, setAttr, appendToRoot } from "./dom";
 import { loadSettings, wireSettings, settingsState, Theme } from "./settings";
-import { handleYouTube } from "./hosts/youtube";
-import { handleX } from "./hosts/x";
-import { handleReddit } from "./hosts/reddit";
-import { handleTikTok } from "./hosts/tiktok";
-import { handleInstagram } from "./hosts/instagram";
-
-const log = (...args: any[]) => {
-  try {
-    console.log("[AFB]", ...args);
-  } catch (_) {}
-};
+import { allHostFlags, detectHost } from "./hostRegistry";
 
 const host = location.hostname || "";
-const isX = /(^|\.)x\.com$/i.test(host) || /(^|\.)twitter\.com$/i.test(host);
-const isReddit = /(^|\.)reddit\.com$/i.test(host);
-const isYT = /(^|\.)youtube\.com$/i.test(host);
-const isTikTok = /(^|\.)tiktok\.com$/i.test(host);
-const isInstagram = /(^|\.)instagram\.com$/i.test(host);
+const activeHost = detectHost(host);
 
 const notice = document.createElement("div");
 notice.id = "algoblock-notice";
@@ -31,10 +17,25 @@ let scheduled = false;
 let interval: number | null = null;
 let quickInterval: number | null = null;
 let observer: MutationObserver | null = null;
-let settingsReady: Promise<any> | null = null;
+let settingsReady: Promise<void> | null = null;
 let mediaListener: MediaQueryList | null = null;
 
 injectStyle("algoblock-style", css);
+
+const loadSettingsOnce = () => {
+  if (settingsState.loaded) return Promise.resolve();
+  if (!settingsReady) {
+    settingsReady = loadSettings()
+      .then(() => {
+        applyTheme(settingsState.settings.theme);
+      })
+      .catch(() => {})
+      .finally(() => {
+        settingsReady = null;
+      });
+  }
+  return settingsReady;
+};
 
 function ensureNotice() {
   appendToRoot(notice);
@@ -85,43 +86,20 @@ function applyTheme(theme: Theme) {
 }
 
 function primeBlocking() {
-  if (isX) setAttr("data-algoblock-x-for-you", true);
-  if (isReddit) setAttr("data-algoblock-reddit-home", true);
-  if (isYT) {
-    setAttr("data-algoblock-youtube-home", true);
-    setAttr("data-algoblock-youtube-watch", true);
-    setAttr("data-algoblock-youtube-shorts", true);
-  }
-  if (isTikTok) setAttr("data-algoblock-tiktok-recs", true);
-  if (isInstagram) setAttr("data-algoblock-instagram-feed", true);
+  if (!activeHost) return;
+  activeHost.primeFlags.forEach((flag) => setAttr(flag, true));
 }
 
 function clearFlags() {
   const root = document.documentElement || document.body || document.head;
   if (!root) return;
-  [
-    "data-algoblock-x-for-you",
-    "data-algoblock-reddit-home",
-    "data-algoblock-youtube-home",
-    "data-algoblock-youtube-watch",
-    "data-algoblock-youtube-shorts",
-    "data-algoblock-tiktok-recs",
-    "data-algoblock-instagram-feed",
-    "data-algoblock-navhold"
-  ].forEach((a) => root.removeAttribute(a));
+  [...allHostFlags, "data-algoblock-navhold"].forEach((a) => root.removeAttribute(a));
   setNotice("");
 }
 
 function update() {
   if (!settingsState.loaded) {
-    if (!settingsReady) settingsReady = loadSettings();
-    settingsReady!
-      .then(() => {
-        log("settings loaded during update", settingsState.settings);
-        applyTheme(settingsState.settings.theme);
-        scheduleUpdate();
-      })
-      .catch((err) => log("settings load failed during update", err));
+    loadSettingsOnce().then(() => scheduleUpdate());
     return;
   }
   const now = performance.now();
@@ -132,16 +110,11 @@ function update() {
     return;
   }
 
-  let message = "";
-  if (isX) message = handleX();
-  else if (isReddit) message = handleReddit();
-  else if (isYT) message = handleYouTube();
-  else if (isTikTok) message = handleTikTok();
-  else if (isInstagram) message = handleInstagram();
-  else {
+  if (!activeHost) {
     clearFlags();
     return;
   }
+  const message = activeHost.handle();
   applyTheme(settingsState.settings.theme);
 
   if (message && suppressed === message) return;
@@ -163,11 +136,7 @@ function startNavHold(ms = 1200) {
 
 function init() {
   primeBlocking();
-  settingsReady = loadSettings();
-  settingsReady.then(() => {
-    settingsReady = null;
-    log("settings loaded on init", settingsState.settings);
-    applyTheme(settingsState.settings.theme);
+  loadSettingsOnce().then(() => {
     update();
     interval = window.setInterval(update, 1200);
     quickInterval = window.setInterval(update, 200);

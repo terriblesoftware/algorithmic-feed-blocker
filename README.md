@@ -2,6 +2,9 @@
 
 Minimal blocker that hides algorithmic feeds so you can stay intentional on X (Twitter), Reddit, YouTube, TikTok, and Instagram. Popup lets you toggle the in-page notice and how long it stays visible.
 
+## AI-assisted project notice
+This project is intentionally AI-assisted ("vibe coded"). See `overview.md` for quick onboarding and `AGENTS.md` for agent-specific notes.
+
 ## How it works
 - Lightweight content script: adds a few `data-` attributes and CSS to hide feeds; removes stubborn feed containers (e.g., YouTube home/shorts grids, Reddit main content, TikTok feed/sidebars).
 - Idle-friendly: small mutation observer (rAF throttled) plus a light heartbeat (1.2s, with a short 200ms burst for the first 5s) to catch SPA changes; no network calls.
@@ -17,10 +20,17 @@ Minimal blocker that hides algorithmic feeds so you can stay intentional on X (T
 - Shorts: redirects `/shorts/{id}` to the regular watch page (or home) based on your setting; optional prompt in the popup.
 
 ## Install (temporary load)
-1) Run `npm install` and `npm run build` to generate `content.js`.  
+1) Generate `content.js` (recommended: `nix develop -c npm run build`).  
 2) Open Firefox and go to `about:debugging#/runtime/this-firefox`.  
 3) Click **Load Temporary Add-on…** and pick `manifest.json` from this folder.  
 4) Keep the tab open while testing; Firefox unloads temporary add-ons after restart.
+
+## Development
+- Recommended Nix dev shell: `nix develop` (provides Node.js + TypeScript).
+- Build: `nix develop -c npm run build` (typecheck + bundle via esbuild).
+- Package XPI: `nix develop -c npm run pack` (creates `algorithmic-feed-blocker.xpi`).
+- Non-Nix fallback: `npm install` once, then `npm run build`.
+- Tests: `nix develop -c npm run test` (uses Node's built-in test runner).
 
 ## Settings
 - Open the Algorithmic Feed Blocker toolbar popup to:

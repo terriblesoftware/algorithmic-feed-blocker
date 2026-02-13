@@ -10,7 +10,8 @@ Note: Current plans live in `ROADMAP.md`. This document reflects the original mo
 
 ## Architecture (modules → bundled `content.js`)
 - `settings.ts`: typed settings/defaults; async load (await before first update); change listener.
-- `dom.ts`: `setAttr`, `removeNodes`, `stopMedia`, `injectStyle` helpers.
+- `dom.ts`: `setAttr`, `appendToRoot`, `injectStyle` helpers.
+- `selectorRules.ts`: chainable selector rules for hide/remove/stop-media actions.
 - `prompt.ts`: in-page prompt component (message, actions, auto-dismiss with configurable duration).
 - `style.ts`: namespaced CSS string.
 - `hosts/`: per-site handlers returning a status message:

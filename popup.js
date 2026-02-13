@@ -51,13 +51,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   shortsPromptDuration.value = Number.isFinite(settings.shortsPromptDurationSec)
     ? settings.shortsPromptDurationSec
     : defaults.shortsPromptDurationSec;
-  const theme = ["system", "light", "dark"].includes(settings.theme) ? settings.theme : defaults.theme;
+  let currentTheme = ["system", "light", "dark"].includes(settings.theme) ? settings.theme : defaults.theme;
   themeRadios.forEach((radio) => {
-    radio.checked = radio.value === theme;
+    radio.checked = radio.value === currentTheme;
   });
-  applyPopupTheme(theme);
+  applyPopupTheme(currentTheme);
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  if (mq) mq.addEventListener("change", () => applyPopupTheme(theme));
+  if (mq) mq.addEventListener("change", () => applyPopupTheme(currentTheme));
 
   toggle.addEventListener("change", () => {
     saveSettings({ showNotice: toggle.checked });
@@ -86,8 +86,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   themeRadios.forEach((radio) =>
     radio.addEventListener("change", () => {
       if (radio.checked) {
-        applyPopupTheme(radio.value);
-        saveSettings({ theme: radio.value });
+        currentTheme = radio.value;
+        applyPopupTheme(currentTheme);
+        saveSettings({ theme: currentTheme });
       }
     })
   );

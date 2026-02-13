@@ -1,5 +1,7 @@
 node_modules/
+package-lock.json
 content.js
+test-dist/
 *.xpi
 *.zip
 .DS_Store

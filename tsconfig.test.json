@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "CommonJS",
+    "rootDir": ".",
+    "outDir": "test-dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "lib": ["ES2019", "DOM"],
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts", "tests/**/*.d.ts"]
+}

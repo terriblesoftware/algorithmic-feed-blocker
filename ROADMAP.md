@@ -11,10 +11,10 @@
 - Make build artifacts explicit:
   - Ensure docs say `npm run build` is required before loading the extension.
   - Keep `content.js` generated only (do not hand-edit).
-- Selector config v1 (extract selectors from host logic):
-  - Centralize per-host selectors into a single config file.
-  - Add support for removing ancestors (parent/parent-of-parent).
-  - Keep simple host handlers that only decide *when* to apply rules.
+- Selector config v1 (done):
+  - Per-host selectors live in `src/hostRules.ts`.
+  - Chainable rule steps allow parent/closest/children targeting in `src/selectorRules.ts`.
+  - Host handlers decide *when* to apply rules.
 
 ## Medium-term
 - Host registry: one place to define matchers, flags, rules, and messages.

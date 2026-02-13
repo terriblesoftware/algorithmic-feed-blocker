@@ -1,15 +1,14 @@
 {
   "compilerOptions": {
     "target": "ES2019",
-    "module": "none",
-    "outFile": "content.js",
+    "module": "ESNext",
+    "moduleResolution": "Node",
     "rootDir": "src",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "forceConsistentCasingInFileNames": true,
-    "removeComments": true,
-    "noEmitOnError": false
+    "noEmit": true
   },
   "include": ["src/**/*"]
 }

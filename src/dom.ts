@@ -31,24 +31,6 @@ export const appendToRoot = (node: HTMLElement) => {
   setTimeout(handler, 0);
 };
 
-export const removeNodes = (selector: string) => {
-  document.querySelectorAll(selector).forEach((n) => n.remove());
-};
-
-export const stopMedia = (selector: string) => {
-  document.querySelectorAll(selector).forEach((media) => {
-    try {
-      if (typeof (media as any).pause === "function") (media as any).pause();
-      (media as any).muted = true;
-      if ("currentTime" in media) (media as any).currentTime = 0;
-      (media as HTMLElement).removeAttribute("autoplay");
-      (media as any).src = "";
-      (media as HTMLElement).removeAttribute("src");
-      if (typeof (media as any).load === "function") (media as any).load();
-    } catch (_) {}
-  });
-};
-
 export const injectStyle = (id: string, css: string) => {
   let style = document.getElementById(id) as HTMLStyleElement | null;
   if (style && style.tagName !== "STYLE") style = null;

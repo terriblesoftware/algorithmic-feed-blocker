@@ -1,4 +1,6 @@
-import { setAttr, removeNodes } from "../dom";
+import { setAttr } from "../dom";
+import { applyRules } from "../selectorRules";
+import { xRules } from "../hostRules";
 
 export function handleX(): string {
   const isHome = location.pathname === "/" || location.pathname.startsWith("/home");
@@ -12,7 +14,7 @@ export function handleX(): string {
   }
   setAttr("data-algoblock-x-for-you", shouldBlock);
   if (shouldBlock) {
-    removeNodes('[aria-labelledby="accessible-list-1"], [role="status"], [aria-label="Loading timeline"], [role="complementary"]');
+    applyRules(xRules.removeOnBlock);
   }
   return shouldBlock ? "For You blocked." : "";
 }

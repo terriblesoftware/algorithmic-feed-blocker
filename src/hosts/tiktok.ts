@@ -1,9 +1,12 @@
-import { setAttr, stopMedia } from "../dom";
+import { setAttr } from "../dom";
+import { getPathname } from "../location";
+import { applyRules } from "../selectorRules";
+import { tiktokRules } from "../hostRules";
 
 export function handleTikTok(): string {
-  const path = (location.pathname || "/").replace(/\/+$/, "");
-  const isForYou = path === "" || path === "/" || path.startsWith("/foryou");
+  const path = getPathname();
+  const isForYou = path === "/" || path.startsWith("/foryou");
   setAttr("data-algoblock-tiktok-recs", isForYou);
-  if (isForYou) stopMedia("video, audio, canvas");
+  if (isForYou) applyRules(tiktokRules.forYou);
   return isForYou ? "For You blocked." : "";
 }
