@@ -4,7 +4,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 
 ## Repository layout
 - `manifest.json`: MV2 manifest; injects `content.js` at `document_start` on the target hosts; requests only `storage`; ships the popup as `browser_action`.
-- `content.js`: single bundled content script used by the manifest. Generated from the TypeScript sources via `tsc` (`outFile`). Do not edit directly; rebuild from `src/`.
+- `content.js`: single bundled content script used by the manifest. Generated from the TypeScript sources via esbuild. Do not edit directly; rebuild from `src/`.
 - `src/`: modular TypeScript sources that map to the content script.
   - `content.ts`: entry point that wires scheduling, routing, notice handling, settings, and host detection.
   - `dom.ts`: DOM utilities (`setAttr`, `appendToRoot`, `injectStyle`).
@@ -17,7 +17,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
   - `hostRegistry.ts`: host detection + prime flags + handler wiring.
   - `hosts/`: per-site handlers (`youtube.ts`, `x.ts`, `reddit.ts`, `tiktok.ts`, `instagram.ts`).
 - `popup.html/css/js`: toolbar popup that edits settings in `browser.storage.local`.
-- `package.json` + `tsconfig.json`: TypeScript build setup (`npm run build` → `tsc` bundles to `content.js`).
+- `package.json` + `tsconfig.json`: build setup (`npm run build` → typecheck + esbuild bundles to `content.js`).
 - `algorithmic-feed-blocker.xpi`: packaged add-on.
 
 ## Runtime flow (content script)
@@ -45,7 +45,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 - **YouTube (`hosts/youtube.ts`)**:
   - Shorts interception: if on `/shorts/{id}`, redirect according to `settings.shortsRedirectMode` (`watch` → `watch?v={id}`; `home`/`prompt` → store ID in `sessionStorage` under `algoblockPendingShortId` and redirect to home). When landing on home with a pending ID, mode `watch` auto-opens the watch page; mode `prompt` shows the in-page prompt (`createPrompt`); mode `home` simply clears the pending ID.
   - Home block (path `/`, `/feed/explore`, `/feed/what_to_watch`, `/feed/today`): set `data-algoblock-youtube-home`, apply removal/stop-media rules for home selectors, message `“Recommendations blocked.”`
-  - Watch page block (`/watch`): set `data-algoblock-youtube-watch`, hide related/up-next/merch/autoplay sidebars (desktop + mobile), message `“Up next blocked.”`
+  - Watch page block (`/watch`): set `data-algoblock-youtube-watch`, hide related/up-next surfaces (desktop + mobile), message `“Up next blocked.”`
   - `data-algoblock-youtube-shorts` is primed during nav holds to hide Shorts containers during SPA transitions; CSS hides numerous Shorts-specific elements.
 - **TikTok (`hosts/tiktok.ts`)**: Treats `/` or `/foryou*` as the For You feed. Sets `data-algoblock-tiktok-recs`, applies stop-media rules for videos/audio/canvas, message `“For You blocked.”`
 - **Instagram (`hosts/instagram.ts`)**: Blocks feed-like routes (`/`, `/explore*`, `/reels*`, `/video*`) unless in DMs (`/direct*`). Sets `data-algoblock-instagram-feed`, message `“Feed blocked.”`
@@ -65,7 +65,7 @@ Purpose: a Firefox MV2 extension that hides algorithmic/recommended feeds on X (
 - Popup (`popup.js/html/css`): reads settings on DOMContentLoaded, populates controls, validates numbers, saves changes to storage, and shows a transient “Saved” status.
 
 ## Build and development
-- Recommended: `nix develop` (provides Node.js + TypeScript).
+- Recommended: `nix develop` (provides Node.js + TypeScript + esbuild + zip).
 - Build bundle: `nix develop -c npm run build` (typecheck + bundle via esbuild) – outputs `content.js` from `src/content.ts`.
 - Package XPI: `nix develop -c npm run pack` (creates `algorithmic-feed-blocker.xpi`).
 - Non-Nix fallback: `npm install` once, then `npm run build`.

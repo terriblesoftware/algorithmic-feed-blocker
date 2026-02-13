@@ -7,19 +7,15 @@
 - Prefer data-driven selectors so new hosts/changes are quick to add.
 
 ## Near-term (next release)
-- Tighten TypeScript: enable `strict` and unused checks, fix any gaps.
-- Make build artifacts explicit:
-  - Ensure docs say `npm run build` is required before loading the extension.
-  - Keep `content.js` generated only (do not hand-edit).
 - Selector config v1 (done):
   - Per-host selectors live in `src/hostRules.ts`.
   - Chainable rule steps allow parent/closest/children targeting in `src/selectorRules.ts`.
   - Host handlers decide *when* to apply rules.
+ - TypeScript strictness and build pipeline are in place (`npm run build` uses typecheck + esbuild).
 
 ## Medium-term
-- Host registry: one place to define matchers, flags, rules, and messages.
 - Optional `web-ext` workflow for packaging/validation.
-- Optional `flake.nix` for a fully pinned dev environment (Node + TypeScript + web-ext).
+- Add rule actions only when needed; keep rules composable and documented.
 
 ## Selector config – implementation sketch
 Goal: make it easy to add selectors without touching handler logic.

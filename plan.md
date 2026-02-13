@@ -12,6 +12,9 @@ Note: Current plans live in `ROADMAP.md`. This document reflects the original mo
 - `settings.ts`: typed settings/defaults; async load (await before first update); change listener.
 - `dom.ts`: `setAttr`, `appendToRoot`, `injectStyle` helpers.
 - `selectorRules.ts`: chainable selector rules for hide/remove/stop-media actions.
+- `hostRules.ts`: per-host selector rule sets.
+- `hostRegistry.ts`: host detection + prime flags + handler wiring.
+- `location.ts`: normalized `pathname` helper.
 - `prompt.ts`: in-page prompt component (message, actions, auto-dismiss with configurable duration).
 - `style.ts`: namespaced CSS string.
 - `hosts/`: per-site handlers returning a status message:
@@ -35,7 +38,7 @@ Note: Current plans live in `ROADMAP.md`. This document reflects the original mo
 - Popup: grouped, mobile-friendly; validate numbers (min 1s). Defaults: prompt, 8s.
 
 ## Build/Tooling
-- `tsconfig` + build script to bundle modules into `content.js` (tsc/esbuild). If tooling unavailable, include compiled JS in repo.
+- `npm run build` performs typecheck + esbuild bundling into `content.js`.
 
 ## Testing & Validation
 - Unit tests for shorts resolver/host routing (optional harness).

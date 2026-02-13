@@ -1,40 +1,54 @@
 # Algorithmic Feed Blocker (Firefox)
 
-Minimal blocker that hides algorithmic feeds so you can stay intentional on X (Twitter), Reddit, YouTube, TikTok, and Instagram. Popup lets you toggle the in-page notice and how long it stays visible.
+Minimal Firefox extension that blocks algorithmic/recommended feeds on X (Twitter), Reddit, YouTube, TikTok, and Instagram. It uses a small content script plus an optional in-page notice and a popup for settings.
 
 ## AI-assisted project notice
-This project is intentionally AI-assisted ("vibe coded"). See `overview.md` for quick onboarding and `AGENTS.md` for agent-specific notes.
+This project is intentionally AI-assisted ("vibe coded"). See `overview.md` for onboarding and `AGENTS.md` for agent-specific rules.
 
-## How it works
-- Lightweight content script: adds a few `data-` attributes and CSS to hide feeds; removes stubborn feed containers (e.g., YouTube home/shorts grids, Reddit main content, TikTok feed/sidebars).
-- Idle-friendly: small mutation observer (rAF throttled) plus a light heartbeat (1.2s, with a short 200ms burst for the first 5s) to catch SPA changes; no network calls.
-- Media safety: on blocked feeds, videos are paused/muted so audio can’t leak through; elements are removed when needed to prevent flashes.
-- Notice: optional in-page toast with configurable auto-hide timeout stored in `browser.storage.local`.
+## What it does
+- **Blocks feeds** by combining CSS-based hiding with targeted DOM removal rules.
+- **Stops autoplay** on blocked surfaces (pause, mute, clear sources, reload).
+- **Prevents flashes** during SPA navigation with a short nav-hold window.
+- **No network calls**; settings stored only in `browser.storage.local`.
 
-## What it hides
-- X/Twitter: blank For You timeline while leaving Following and lists usable.
-- Reddit: home/best/popular/all feeds.
-- YouTube: home recommendations and the “Up next” sidebar on watch pages.
-- TikTok: For You feed (desktop web).
-- Instagram: home feed, Explore, Reels, and video feed pages.
-- Shorts: redirects `/shorts/{id}` to the regular watch page (or home) based on your setting; optional prompt in the popup.
+## Supported surfaces
+- **X/Twitter**: For You timeline (leaves Following intact).
+- **Reddit**: frontpage-style feeds (`/`, `/best`, `/hot`, `/new`, `/top`, `/rising`, `/r/all`, `/r/popular`).
+- **YouTube**: home recommendations; watch-page "Up next" sidebar (desktop + mobile);
+  shorts redirects handled per your settings.
+- **TikTok**: For You feed.
+- **Instagram**: home feed, Explore, Reels, and video pages.
+
+## How it works (high level)
+- **Host routing** is in `src/hostRegistry.ts` (matchers, prime flags, handler wiring).
+- **Rule engine** is in `src/selectorRules.ts` and supports chainable steps
+  (`select`, `parent`, `children`, `closest`, `filter`, `first`, `last`, `nth`) with actions
+  (`hide`, `remove`, `stop-media`).
+- **Selectors** live in `src/hostRules.ts` to keep host handlers thin and data-driven.
+- **CSS flags** (`data-algoblock-*`) hide major surfaces without JS-heavy DOM traversal.
+
+## Settings (popup)
+- Show in-page notice.
+- Notice auto-hide duration (0 keeps it visible).
+- YouTube Shorts mode: prompt / home / watch.
+- Shorts prompt duration.
+- Theme: system / light / dark.
 
 ## Install (temporary load)
-1) Generate `content.js` (recommended: `nix develop -c npm run build`).  
-2) Open Firefox and go to `about:debugging#/runtime/this-firefox`.  
-3) Click **Load Temporary Add-on…** and pick `manifest.json` from this folder.  
+1) Generate `content.js` (recommended: `nix develop -c npm run build`).
+2) Open Firefox and go to `about:debugging#/runtime/this-firefox`.
+3) Click **Load Temporary Add-on…** and select `manifest.json`.
 4) Keep the tab open while testing; Firefox unloads temporary add-ons after restart.
 
 ## Development
-- Recommended Nix dev shell: `nix develop` (provides Node.js + TypeScript).
+- Recommended Nix dev shell: `nix develop` (provides Node.js, TypeScript, esbuild, zip).
 - Build: `nix develop -c npm run build` (typecheck + bundle via esbuild).
 - Package XPI: `nix develop -c npm run pack` (creates `algorithmic-feed-blocker.xpi`).
+- Tests: `nix develop -c npm run test` (Node built-in test runner).
 - Non-Nix fallback: `npm install` once, then `npm run build`.
-- Tests: `nix develop -c npm run test` (uses Node's built-in test runner).
 
-## Settings
-- Open the Algorithmic Feed Blocker toolbar popup to:
-  - Toggle showing the in-page notice.
-  - Set notice timeout in seconds (0 keeps it on-screen).
+## Repo notes
+- `content.js` is generated; do not hand-edit it.
+- Build artifacts (`content.js`, `.xpi`) are intentionally ignored by git.
 
-Remove the add-on to return things to normal.
+Remove the add-on to return sites to normal behavior.
