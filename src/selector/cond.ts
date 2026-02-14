@@ -2,6 +2,9 @@ export type Cond =
   | { type: "tag"; name: string }
   | { type: "id"; value: string }
   | { type: "class"; name: string }
+  | { type: "class-prefix"; value: string }
+  | { type: "class-suffix"; value: string }
+  | { type: "text-contains"; value: string }
   | { type: "attr"; name: string; value?: string }
   | { type: "attr-prefix"; name: string; value: string }
   | { type: "attr-suffix"; name: string; value: string }
@@ -11,6 +14,8 @@ export type Cond =
   | { type: "attr-dash"; name: string; value: string }
   | { type: "attr-count"; count: number }
   | { type: "child-count"; count: number }
+  | { type: "true" }
+  | { type: "false" }
   | { type: "pseudo"; name: string; value?: string }
   | { type: "has"; cond: Cond }
   | { type: "child"; cond: Cond }
@@ -27,6 +32,12 @@ const wrapIs = (selector: string) => `:is(${selector})`;
 const flatten = (conds: Cond[], type: "and" | "or" | "is" | "where") =>
   conds.flatMap((cond) => (cond.type === type ? cond.conds : [cond]));
 
+const requireConds = (conds: Cond[], name: string) => {
+  if (!conds.length) {
+    throw new Error(`cond.${name} requires at least one condition; use cond.true() or cond.false()`);
+  }
+};
+
 export const condToSelector = (selector: Cond): string => {
   switch (selector.type) {
     case "tag":
@@ -35,6 +46,11 @@ export const condToSelector = (selector: Cond): string => {
       return `#${selector.value}`;
     case "class":
       return `.${selector.name}`;
+    case "class-prefix":
+    case "class-suffix":
+      return "[class]";
+    case "text-contains":
+      return "*";
     case "attr":
       return typeof selector.value === "undefined"
         ? `[${selector.name}]`
@@ -54,6 +70,10 @@ export const condToSelector = (selector: Cond): string => {
     case "attr-count":
     case "child-count":
       return "*";
+    case "true":
+      return "*";
+    case "false":
+      return ":not(*)";
     case "pseudo":
       return `:${selector.name}${selector.value ? `(${selector.value})` : ""}`;
     case "has":
@@ -95,6 +115,9 @@ export const cond = {
   tag: (name: string): Cond => ({ type: "tag", name }),
   id: (value: string): Cond => ({ type: "id", value }),
   className: (name: string): Cond => ({ type: "class", name }),
+  classPrefix: (value: string): Cond => ({ type: "class-prefix", value }),
+  classSuffix: (value: string): Cond => ({ type: "class-suffix", value }),
+  textContains: (value: string): Cond => ({ type: "text-contains", value }),
   attr: (name: string, value?: string): Cond => ({ type: "attr", name, value }),
   attrPrefix: (name: string, value: string): Cond => ({ type: "attr-prefix", name, value }),
   attrSuffix: (name: string, value: string): Cond => ({ type: "attr-suffix", name, value }),
@@ -104,6 +127,8 @@ export const cond = {
   attrDash: (name: string, value: string): Cond => ({ type: "attr-dash", name, value }),
   attrCount: (count: number): Cond => ({ type: "attr-count", count }),
   childCount: (count: number): Cond => ({ type: "child-count", count }),
+  true: (): Cond => ({ type: "true" }),
+  false: (): Cond => ({ type: "false" }),
   pseudo: (name: string, value?: string): Cond => ({ type: "pseudo", name, value }),
   root: (): Cond => ({ type: "pseudo", name: "root" }),
   scope: (): Cond => ({ type: "pseudo", name: "scope" }),
@@ -137,8 +162,20 @@ export const cond = {
   has: (inner: Cond): Cond => ({ type: "has", cond: inner }),
   child: (inner: Cond): Cond => ({ type: "child", cond: inner }),
   not: (inner: Cond): Cond => ({ type: "not", cond: inner }),
-  and: (...conds: Cond[]): Cond => ({ type: "and", conds }),
-  or: (...conds: Cond[]): Cond => ({ type: "or", conds }),
-  is: (...conds: Cond[]): Cond => ({ type: "is", conds }),
-  where: (...conds: Cond[]): Cond => ({ type: "where", conds })
+  and: (...conds: Cond[]): Cond => {
+    requireConds(conds, "and");
+    return { type: "and", conds };
+  },
+  or: (...conds: Cond[]): Cond => {
+    requireConds(conds, "or");
+    return { type: "or", conds };
+  },
+  is: (...conds: Cond[]): Cond => {
+    requireConds(conds, "is");
+    return { type: "is", conds };
+  },
+  where: (...conds: Cond[]): Cond => {
+    requireConds(conds, "where");
+    return { type: "where", conds };
+  }
 };

@@ -1,10 +1,11 @@
 const defaults = {
-  showNotice: false,
-  noticeDurationSec: 5,
-  shortsRedirectMode: "prompt",
-  shortsPromptDurationSec: 8,
-  theme: "system",
-  debugTrace: false
+  "ui.showNotice": false,
+  "ui.noticeDurationSec": 5,
+  "youtube.shortsRedirectMode": "prompt",
+  "youtube.shortsPromptDurationSec": 8,
+  "features.blockFollowingFeed": true,
+  "ui.theme": "system",
+  "ui.debugTrace": false
 };
 
 function showStatus(text) {
@@ -36,54 +37,65 @@ document.addEventListener("DOMContentLoaded", async () => {
   const duration = document.getElementById("duration");
   const shortsRadios = Array.from(document.querySelectorAll('input[name="shortsMode"]'));
   const shortsPromptDuration = document.getElementById("shortsPromptDuration");
+  const followingToggle = document.getElementById("toggleFollowingFeed");
   const themeRadios = Array.from(document.querySelectorAll('input[name="theme"]'));
   const debugToggle = document.getElementById("toggleDebugTrace");
 
   const settings = await loadSettings();
-  toggle.checked = !!settings.showNotice;
-  duration.value = Number.isFinite(settings.noticeDurationSec)
-    ? settings.noticeDurationSec
-    : defaults.noticeDurationSec;
-  const mode = ["prompt", "home", "watch"].includes(settings.shortsRedirectMode)
-    ? settings.shortsRedirectMode
-    : defaults.shortsRedirectMode;
+  toggle.checked = !!settings["ui.showNotice"];
+  duration.value = Number.isFinite(settings["ui.noticeDurationSec"])
+    ? settings["ui.noticeDurationSec"]
+    : defaults["ui.noticeDurationSec"];
+  const mode = ["prompt", "home", "watch"].includes(settings["youtube.shortsRedirectMode"])
+    ? settings["youtube.shortsRedirectMode"]
+    : defaults["youtube.shortsRedirectMode"];
   shortsRadios.forEach((radio) => {
     radio.checked = radio.value === mode;
   });
-  shortsPromptDuration.value = Number.isFinite(settings.shortsPromptDurationSec)
-    ? settings.shortsPromptDurationSec
-    : defaults.shortsPromptDurationSec;
-  let currentTheme = ["system", "light", "dark"].includes(settings.theme) ? settings.theme : defaults.theme;
+  shortsPromptDuration.value = Number.isFinite(settings["youtube.shortsPromptDurationSec"])
+    ? settings["youtube.shortsPromptDurationSec"]
+    : defaults["youtube.shortsPromptDurationSec"];
+  followingToggle.checked = settings["features.blockFollowingFeed"] !== false;
+  let currentTheme = ["system", "light", "dark"].includes(settings["ui.theme"])
+    ? settings["ui.theme"]
+    : defaults["ui.theme"];
   themeRadios.forEach((radio) => {
     radio.checked = radio.value === currentTheme;
   });
-  debugToggle.checked = !!settings.debugTrace;
+  debugToggle.checked = !!settings["ui.debugTrace"];
   applyPopupTheme(currentTheme);
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   if (mq) mq.addEventListener("change", () => applyPopupTheme(currentTheme));
 
   toggle.addEventListener("change", () => {
-    saveSettings({ showNotice: toggle.checked });
+    saveSettings({ "ui.showNotice": toggle.checked });
   });
 
   duration.addEventListener("change", () => {
     const value = Math.max(0, Math.round(Number(duration.value) || 0));
     duration.value = value;
-    saveSettings({ noticeDurationSec: value });
+    saveSettings({ "ui.noticeDurationSec": value });
   });
 
   shortsRadios.forEach((radio) =>
     radio.addEventListener("change", () => {
       if (radio.checked) {
-        saveSettings({ shortsRedirectMode: radio.value });
+        saveSettings({ "youtube.shortsRedirectMode": radio.value });
       }
     })
   );
 
   shortsPromptDuration.addEventListener("change", () => {
-    const value = Math.max(1, Math.round(Number(shortsPromptDuration.value) || defaults.shortsPromptDurationSec));
+    const value = Math.max(
+      1,
+      Math.round(Number(shortsPromptDuration.value) || defaults["youtube.shortsPromptDurationSec"])
+    );
     shortsPromptDuration.value = value;
-    saveSettings({ shortsPromptDurationSec: value });
+    saveSettings({ "youtube.shortsPromptDurationSec": value });
+  });
+
+  followingToggle.addEventListener("change", () => {
+    saveSettings({ "features.blockFollowingFeed": !!followingToggle.checked });
   });
 
   themeRadios.forEach((radio) =>
@@ -91,12 +103,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (radio.checked) {
         currentTheme = radio.value;
         applyPopupTheme(currentTheme);
-        saveSettings({ theme: currentTheme });
+        saveSettings({ "ui.theme": currentTheme });
       }
     })
   );
 
   debugToggle.addEventListener("change", () => {
-    saveSettings({ debugTrace: debugToggle.checked });
+    saveSettings({ "ui.debugTrace": debugToggle.checked });
   });
 });

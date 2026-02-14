@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyRules, m, cond } from "../src/selectorRules";
+import { applyRules, monad, cond } from "../src/selectorRules";
 import { buildTree, setup } from "./testDom";
 
 test("regex filters: invalid pattern matches none", () => {
   const { root, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.attr("aria-label"))
     .filterAttrRegex("aria-label", "[", "i")
@@ -22,7 +22,7 @@ test("regex filters: attr and text", () => {
   const { root, content, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.attr("aria-label"))
     .filterAttrRegex("aria-label", "^Broadcast", "i")
@@ -32,7 +32,7 @@ test("regex filters: attr and text", () => {
 
   assert.equal(wrapper.parentElement, null);
 
-  const textRule = m()
+  const textRule = monad()
     .root()
     .select(cond.tag("section"))
     .filterTextRegex("main", "i")
@@ -46,7 +46,7 @@ test("regex filters: has attribute regex", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.tag("section"))
     .filterHasAttrRegex("aria-label", "Broadcast", "i")

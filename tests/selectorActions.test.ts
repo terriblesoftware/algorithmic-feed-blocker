@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actions, applyRules, rule, steps, m, cond } from "../src/selectorRules";
+import { actions, applyRules, rule, steps, monad, cond } from "../src/selectorRules";
 import { buildTree, setup, TestElement } from "./testDom";
 
 test("actions: remove deletes matched element", () => {
@@ -43,7 +43,7 @@ test("actions: branch can remove first child via child chain", () => {
   const { root, content, card } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).branch((b) => b.children().first().remove()).build();
+  const ruleSet = monad().root().select(cond.id("content")).branch((b) => b.children().first().remove()).build();
   applyRules(ruleSet);
 
   assert.equal(card.parentElement, null);
@@ -54,7 +54,7 @@ test("actions: branch can remove a derived sibling then the original", () => {
   const { root, card, secondary } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("card"))
     .branch((b) => b.nextSibling().remove())
@@ -66,11 +66,11 @@ test("actions: branch can remove a derived sibling then the original", () => {
   assert.equal(card.parentElement, null);
 });
 
-test("actions: branch removing current element does not stop later actions", () => {
+test("actions: branch removing current element stops later actions", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .branch((b) => b.remove())
@@ -79,6 +79,22 @@ test("actions: branch removing current element does not stop later actions", () 
   applyRules(ruleSet);
 
   assert.equal(content.parentElement, null);
+  assert.equal(content.getAttribute("data-algoblock-state-after"), null);
+});
+
+test("actions: branch that keeps element continues chain", () => {
+  const { root, content, card } = buildTree();
+  setup(root);
+
+  const ruleSet = monad()
+    .root()
+    .select(cond.id("content"))
+    .branch((b) => b.children().first().remove())
+    .setState("after", "1")
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(card.parentElement, null);
   assert.equal(content.getAttribute("data-algoblock-state-after"), "1");
 });
 
@@ -86,7 +102,7 @@ test("actions: retain-children keeps only matching children", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).retainChildren(cond.id("card")).build();
+  const ruleSet = monad().root().select(cond.id("content")).retainChildren(cond.id("card")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 1);
@@ -99,7 +115,7 @@ test("actions: retain-children honors attrCount in cond", () => {
   content.append(plain);
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .retainChildren(cond.and(cond.tag("div"), cond.attrCount(0)))
@@ -114,7 +130,7 @@ test("actions: retain-children honors childCount in cond", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .retainChildren(cond.childCount(0))
@@ -130,7 +146,7 @@ test("actions: retain-children removes all when no match", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).retainChildren(cond.id("missing")).build();
+  const ruleSet = monad().root().select(cond.id("content")).retainChildren(cond.id("missing")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 0);
@@ -140,7 +156,7 @@ test("actions: retain-children-until keeps children up to first match", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).retainChildrenUntil(cond.id("secondary")).build();
+  const ruleSet = monad().root().select(cond.id("content")).retainChildrenUntil(cond.id("secondary")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 1);
@@ -151,7 +167,7 @@ test("actions: retain-children-until keeps all children when no match", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).retainChildrenUntil(cond.id("missing")).build();
+  const ruleSet = monad().root().select(cond.id("content")).retainChildrenUntil(cond.id("missing")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 4);
@@ -161,7 +177,7 @@ test("actions: remove-children removes matching children", () => {
   const { root, content, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .removeChildren(cond.attrPrefix("aria-label", "Broadcast"))
@@ -176,7 +192,7 @@ test("actions: remove-children-until removes none when match is first", () => {
   const { root, content, card } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenUntil(cond.id("card")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenUntil(cond.id("card")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 4);
@@ -187,7 +203,7 @@ test("actions: remove-children-until removes before first match", () => {
   const { root, content, card, secondary } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenUntil(cond.id("secondary")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenUntil(cond.id("secondary")).build();
   applyRules(ruleSet);
 
   assert.equal(card.parentElement, null);
@@ -198,7 +214,7 @@ test("actions: remove-children-until no match is no-op", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenUntil(cond.id("missing")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenUntil(cond.id("missing")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 4);
@@ -208,7 +224,7 @@ test("actions: remove-children-after removes none when match is last", () => {
   const { root, content, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenAfter(cond.id("wrapper")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenAfter(cond.id("wrapper")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 4);
@@ -219,7 +235,7 @@ test("actions: remove-children-after removes after first match", () => {
   const { root, content, video, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenAfter(cond.id("secondary")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenAfter(cond.id("secondary")).build();
   applyRules(ruleSet);
 
   assert.equal(video.parentElement, null);
@@ -230,7 +246,7 @@ test("actions: remove-children-after no match is no-op", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.id("content")).removeChildrenAfter(cond.id("missing")).build();
+  const ruleSet = monad().root().select(cond.id("content")).removeChildrenAfter(cond.id("missing")).build();
   applyRules(ruleSet);
 
   assert.equal(content.childrenList.length, 4);

@@ -1,11 +1,11 @@
 import { css } from "./style";
-import { injectStyle, setAttr, appendToRoot } from "./dom";
+import { injectStyle, appendToRoot } from "./dom";
 import { loadSettings, wireSettings, settingsState, Theme } from "./settings";
 import { setDebugTraceEnabled } from "./debug";
-import { allHostFlags, detectHost } from "./hostRegistry";
+import { applySites, allSiteFlags, matchSites } from "./siteRuntime";
 
 const host = location.hostname || "";
-const activeHost = detectHost(host);
+const activeSites = matchSites(host);
 
 const notice = document.createElement("div");
 notice.id = "algoblock-notice";
@@ -24,7 +24,7 @@ const loadSettingsOnce = () => {
   if (!settingsReady) {
     settingsReady = loadSettings()
       .then(() => {
-        applyTheme(settingsState.settings.theme);
+        applyTheme(settingsState.settings.ui.theme);
       })
       .catch(() => {})
       .finally(() => {
@@ -40,7 +40,7 @@ function ensureNotice() {
 
 function setNotice(text: string) {
   const message = text || "";
-  const s = settingsState.settings;
+  const s = settingsState.settings.ui;
   if (!s.showNotice || !message) {
     if (hideTimer) clearTimeout(hideTimer);
     notice.classList.add("algoblock-hidden");
@@ -75,22 +75,17 @@ function applyTheme(theme: Theme) {
     const mq = mediaListener ?? window.matchMedia("(prefers-color-scheme: dark)");
     if (!mediaListener) {
       mediaListener = mq;
-      mediaListener.addEventListener("change", () => applyTheme(settingsState.settings.theme));
+      mediaListener.addEventListener("change", () => applyTheme(settingsState.settings.ui.theme));
     }
     resolved = mq.matches ? "dark" : "light";
   }
   root.setAttribute("data-algoblock-theme", resolved);
 }
 
-function primeBlocking() {
-  if (!activeHost) return;
-  activeHost.primeFlags.forEach((flag) => setAttr(flag, true));
-}
-
 function clearFlags() {
   const root = document.documentElement || document.body || document.head;
   if (!root) return;
-  allHostFlags.forEach((a) => root.removeAttribute(a));
+  allSiteFlags.forEach((a) => root.removeAttribute(a));
   setNotice("");
 }
 
@@ -99,13 +94,13 @@ function update() {
     loadSettingsOnce().then(() => scheduleUpdate());
     return;
   }
-  if (!activeHost) {
+  if (!activeSites.length) {
     clearFlags();
     return;
   }
-  setDebugTraceEnabled(!!settingsState.settings.debugTrace);
-  const message = activeHost.handle();
-  applyTheme(settingsState.settings.theme);
+  setDebugTraceEnabled(!!settingsState.settings.ui.debugTrace);
+  const message = applySites(activeSites, host, settingsState.settings);
+  applyTheme(settingsState.settings.ui.theme);
 
   if (message && suppressed === message) return;
   setNotice(message);
@@ -121,7 +116,6 @@ function scheduleUpdate() {
 }
 
 function init() {
-  primeBlocking();
   loadSettingsOnce().then(() => {
     update();
     window.setInterval(update, 1200);
@@ -135,8 +129,8 @@ function init() {
   });
 
   wireSettings(() => {
-    applyTheme(settingsState.settings.theme);
-    setDebugTraceEnabled(!!settingsState.settings.debugTrace);
+    applyTheme(settingsState.settings.ui.theme);
+    setDebugTraceEnabled(!!settingsState.settings.ui.debugTrace);
     update();
   });
 

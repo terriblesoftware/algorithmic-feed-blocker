@@ -53,10 +53,24 @@ const compileRegex = (pattern: string, flags?: string): RegExp | null => {
   }
 };
 
+const applyActionListToElement = (element: Element, actionsList: RuleAction[], ruleName?: string): boolean => {
+  let alive = true;
+  for (const action of actionsList) {
+    if (!alive) break;
+    alive = applyActionToElement(element, action, ruleName);
+  }
+  return alive;
+};
+
 const condNeedsJs = (selector: Cond): boolean => {
   switch (selector.type) {
+    case "class-prefix":
+    case "class-suffix":
+    case "text-contains":
     case "attr-count":
     case "child-count":
+    case "true":
+    case "false":
       return true;
     case "has":
     case "child":
@@ -96,6 +110,8 @@ const matchAttrOp = (el: Element, name: string, value: string, op: "prefix" | "s
   return current.includes(value);
 };
 
+const classTokens = (el: Element): string[] => (el.getAttribute("class") || "").split(/\s+/).filter(Boolean);
+
 const matchesCond = (el: Element, selector: Cond): boolean => {
   switch (selector.type) {
     case "tag":
@@ -103,7 +119,13 @@ const matchesCond = (el: Element, selector: Cond): boolean => {
     case "id":
       return el.id === selector.value;
     case "class":
-      return (el.getAttribute("class") || "").split(/\s+/).includes(selector.name);
+      return classTokens(el).includes(selector.name);
+    case "class-prefix":
+      return classTokens(el).some((token) => token.startsWith(selector.value));
+    case "class-suffix":
+      return classTokens(el).some((token) => token.endsWith(selector.value));
+    case "text-contains":
+      return (el.textContent || "").includes(selector.value);
     case "attr":
       return matchAttr(el, selector.name, selector.value);
     case "attr-prefix":
@@ -128,6 +150,10 @@ const matchesCond = (el: Element, selector: Cond): boolean => {
       return getAttrCount(el) === Math.max(0, Math.floor(selector.count));
     case "child-count":
       return el.children.length === Math.max(0, Math.floor(selector.count));
+    case "true":
+      return true;
+    case "false":
+      return false;
     case "pseudo":
       try {
         return el.matches(condToSelector(selector));
@@ -187,6 +213,8 @@ const describeStep = (step: RuleStep): string => {
       return `filterTextRegex(/${step.pattern}/${step.flags ?? ""})`;
     case "filter-has-attr-regex":
       return `filterHasAttrRegex(${step.name},/${step.pattern}/${step.flags ?? ""})`;
+    case "branch":
+      return "branch()";
     case "trace":
       return step.label ? `trace(${step.label})` : "trace()";
     case "trace-shadow":
@@ -479,6 +507,24 @@ export const resolveSteps = (steps: RuleStep[], root: ParentNode = document, rul
           });
         }
       }
+    } else if (step.type === "branch") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: ContextNode[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const targets = resolveSteps(step.steps, node, ruleName);
+          if (targets.length && step.actions.length) {
+            targets.forEach((target) => {
+              applyActionListToElement(target, step.actions, ruleName);
+            });
+          }
+          if (isElementAlive(node)) out.push(node);
+        }
+        current = out;
+      }
     } else if (step.type === "first") {
       current = current.length ? [current[0]] : [];
       started = true;
@@ -607,6 +653,7 @@ const removeElements = (elements: Element[]) => {
 const isElementAlive = (el: Element) => {
   const anyEl = el as any;
   if (typeof anyEl.isConnected === "boolean") return anyEl.isConnected;
+  if ("parentNode" in anyEl) return anyEl.parentNode !== null;
   return true;
 };
 
@@ -646,7 +693,7 @@ const stopMediaElements = (elements: Element[]) => {
   });
 };
 
-const applyActionToElement = (element: Element, action: RuleAction, ruleName?: string): boolean => {
+function applyActionToElement(element: Element, action: RuleAction, ruleName?: string): boolean {
   if (action.type === "hide") {
     hideElements([element]);
     return true;
@@ -710,11 +757,14 @@ const applyActionToElement = (element: Element, action: RuleAction, ruleName?: s
     return alive;
   }
   return true;
-};
+}
 
 export const applyRulesInRoot = (root: ParentNode, rules: Rule[]) => {
   for (const r of rules) {
-    if (!r.actions.length) continue;
+    const hasStepActions = r.steps.some(
+      (step) => step.type === "branch" && step.actions && step.actions.length
+    );
+    if (!r.actions.length && !hasStepActions) continue;
     const targets = resolveSteps(r.steps, root, r.name);
     if (!targets.length) continue;
     targets.forEach((el) => {

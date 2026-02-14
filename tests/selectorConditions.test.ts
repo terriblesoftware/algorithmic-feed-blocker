@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actions, applyRules, rule, steps, m, cond } from "../src/selectorRules";
+import { actions, applyRules, rule, steps, monad, cond } from "../src/selectorRules";
 import { buildTree, setup, TestElement } from "./testDom";
 
 test("conditions: whenState runs only when current state matches", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .setState("flag", "yes")
@@ -24,7 +24,7 @@ test("conditions: whenState skips when state mismatches", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .setState("flag", "yes")
@@ -41,7 +41,7 @@ test("conditions: whenState applies actions and sets state", () => {
   const { root, content, card } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .whenState("multi-action", null, (chain) => chain.branch((b) => b.children().first().remove()).hide(), "done")
@@ -58,7 +58,7 @@ test("conditions: once runs only once per element", () => {
   const { root, content, card, secondary } = buildTree();
   setup(root);
 
-  const prune = m()
+  const prune = monad()
     .root()
     .select(cond.id("content"))
     .once("tabs-pruned", (chain) => chain.branch((b) => b.children().first().remove()))
@@ -87,7 +87,7 @@ test("invariant: remove in whenState prevents later setState", () => {
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .whenState("gone", null, (chain) => chain.remove(), "set")
@@ -106,7 +106,7 @@ test("cond: attr and has selectors compose", () => {
   applyRules([rule([steps.root(), steps.select(cond.attr("aria-label", "Main"))], actions.hide())]);
   assert.equal(content.styleMap.display, "none");
 
-  const keepWrapper = m()
+  const keepWrapper = monad()
     .root()
     .select(cond.tag("div"))
     .filter(cond.child(cond.tag("nav")))
@@ -116,11 +116,22 @@ test("cond: attr and has selectors compose", () => {
   assert.equal(wrapper.styleMap.display, "none");
 });
 
+test("cond: has matches descendants", () => {
+  const { root, content, wrapper } = buildTree();
+  setup(root);
+
+  const ruleSet = monad().root().select(cond.has(cond.tag("nav"))).hide().build();
+  applyRules(ruleSet);
+
+  assert.equal(wrapper.styleMap.display, "none");
+  assert.equal(content.styleMap.display, undefined);
+});
+
 test("cond: class and or selection", () => {
   const { root, wrapper, sidebar } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.or(cond.className("wrap"), cond.className("side")))
     .hide()
@@ -129,6 +140,23 @@ test("cond: class and or selection", () => {
 
   assert.equal(wrapper.styleMap.display, "none");
   assert.equal(sidebar.styleMap.display, "none");
+});
+
+test("cond: is/where behave like or grouping", () => {
+  const { root, content, sidebar } = buildTree();
+  setup(root);
+
+  const isRule = monad().root().select(cond.is(cond.id("content"), cond.id("sidebar"))).hide().build();
+  applyRules(isRule);
+  assert.equal(content.styleMap.display, "none");
+  assert.equal(sidebar.styleMap.display, "none");
+
+  const { root: root2, content: content2, sidebar: sidebar2 } = buildTree();
+  setup(root2);
+  const whereRule = monad().root().select(cond.where(cond.id("content"), cond.id("sidebar"))).hide().build();
+  applyRules(whereRule);
+  assert.equal(content2.styleMap.display, "none");
+  assert.equal(sidebar2.styleMap.display, "none");
 });
 
 test("cond: and selects only elements matching all conditions", () => {
@@ -156,7 +184,7 @@ test("cond: not excludes matching elements", () => {
   card.setAttribute("class", "card");
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.className("card"))
     .filter(cond.not(cond.className("wrap")))
@@ -171,7 +199,7 @@ test("cond: attrContains and attrSuffix match expected nodes", () => {
   const { root, wrapper } = buildTree();
   setup(root);
 
-  const containsRule = m()
+  const containsRule = monad()
     .root()
     .select(cond.attrContains("aria-label", "Primeagen"))
     .remove()
@@ -181,13 +209,68 @@ test("cond: attrContains and attrSuffix match expected nodes", () => {
 
   const { root: root2, card: card2 } = buildTree();
   setup(root2);
-  const suffixRule = m()
+  const suffixRule = monad()
     .root()
     .select(cond.attrSuffix("data-kind", "ard"))
     .remove()
     .build();
   applyRules(suffixRule);
   assert.equal(card2.parentElement, null);
+});
+
+test("cond: classSuffix matches class token suffixes", () => {
+  const root = new TestElement("div", "root");
+  const match = new TestElement("div", "match");
+  const miss = new TestElement("div", "miss");
+  match.setAttribute("class", "alphaDivOneColSkeletonCard beta");
+  miss.setAttribute("class", "alphaDivOneColSkeletonCardx");
+  root.append(match);
+  root.append(miss);
+  setup(root);
+
+  const ruleSet = monad().root().select(cond.classSuffix("DivOneColSkeletonCard")).remove().build();
+  applyRules(ruleSet);
+
+  assert.equal(match.parentElement, null);
+  assert.notEqual(miss.parentElement, null);
+});
+
+test("cond: classPrefix matches class token prefixes", () => {
+  const root = new TestElement("div", "root");
+  const match = new TestElement("div", "match");
+  const miss = new TestElement("div", "miss");
+  match.setAttribute("class", "DivFixedTopContainer alpha");
+  miss.setAttribute("class", "xDivFixedTopContainer");
+  root.append(match);
+  root.append(miss);
+  setup(root);
+
+  const ruleSet = monad().root().select(cond.classPrefix("DivFixed")).remove().build();
+  applyRules(ruleSet);
+
+  assert.equal(match.parentElement, null);
+  assert.notEqual(miss.parentElement, null);
+});
+
+test("cond: textContains matches text content", () => {
+  const root = new TestElement("div", "root");
+  const spam = new TestElement("div", "spam");
+  const ok = new TestElement("div", "ok");
+  spam.textContent = "Probable spam";
+  ok.textContent = "Hello world";
+  root.append(spam);
+  root.append(ok);
+  setup(root);
+
+  const ruleSet = monad()
+    .root()
+    .select(cond.and(cond.tag("div"), cond.not(cond.textContains("Probable spam"))))
+    .remove()
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(ok.parentElement, null);
+  assert.notEqual(spam.parentElement, null);
 });
 
 test("cond: attrWord and attrDash match expected nodes", () => {
@@ -200,11 +283,11 @@ test("cond: attrWord and attrDash match expected nodes", () => {
   root.append(dash);
   setup(root);
 
-  const wordRule = m().root().select(cond.attrWord("data-tags", "beta")).remove().build();
+  const wordRule = monad().root().select(cond.attrWord("data-tags", "beta")).remove().build();
   applyRules(wordRule);
   assert.equal(word.parentElement, null);
 
-  const dashRule = m().root().select(cond.attrDash("lang", "en")).remove().build();
+  const dashRule = monad().root().select(cond.attrDash("lang", "en")).remove().build();
   applyRules(dashRule);
   assert.equal(dash.parentElement, null);
 });
@@ -215,19 +298,30 @@ test("cond: empty matches elements with no children and no text", () => {
   root.append(empty);
   setup(root);
 
-  const ruleSet = m().root().select(cond.and(cond.tag("div"), cond.empty())).remove().build();
+  const ruleSet = monad().root().select(cond.and(cond.tag("div"), cond.empty())).remove().build();
   applyRules(ruleSet);
 
   assert.equal(empty.parentElement, null);
 });
 
-test("cond: empty and matches all", () => {
+test("cond: true matches all", () => {
   const { root, content, sidebar } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.and()).hide().build();
+  const ruleSet = monad().root().select(cond.true()).hide().build();
   applyRules(ruleSet);
 
   assert.equal(content.styleMap.display, "none");
   assert.equal(sidebar.styleMap.display, "none");
+});
+
+test("cond: false matches none", () => {
+  const { root, content, sidebar } = buildTree();
+  setup(root);
+
+  const ruleSet = monad().root().select(cond.false()).hide().build();
+  applyRules(ruleSet);
+
+  assert.equal(content.styleMap.display, undefined);
+  assert.equal(sidebar.styleMap.display, undefined);
 });

@@ -8,10 +8,10 @@ This document describes the selector rules API used by the content script. The A
 - Actions run **in order** on each element in that set.
 - `remove()` is **terminal**: later actions on that element are skipped.
 
-`m()` builds rules with a chainable API:
+`monad()` builds rules with a chainable API. In `src/sites.ts`, you can pass builder chains directly; the runtime calls `build()` for you.
 
 ```ts
-const rules = m()
+const rules = monad()
   .root()
   .select(cond.attr("aria-label", "Timeline: Explore"))
   .parent(2)
@@ -26,6 +26,9 @@ Basics:
 - `cond.tag("nav")`
 - `cond.id("main")`
 - `cond.className("foo")`
+- `cond.classPrefix("Div")` (class token starts with prefix)
+- `cond.classSuffix("Sidebar")` (class token ends with suffix)
+- `cond.textContains("Probable spam")` (text content contains substring)
 - `cond.attr("aria-label", "Trending")`
 - `cond.attr("aria-label")` (presence)
 - `cond.empty()` (no child nodes, no text)
@@ -39,6 +42,12 @@ Attribute matches:
 - `cond.attrWord("rel", "nofollow")` (`[rel~="nofollow"]`)
 - `cond.attrDash("lang", "en")` (`[lang|="en"]`)
 
+Class token note: use `cond.classPrefix(...)` / `cond.classSuffix(...)` for token-based matching. `cond.attrPrefix` /
+`cond.attrSuffix` operate on the **entire attribute string**, which is not the same as a class token match.
+
+Text note: `cond.textContains(...)` is JS-only. In `select(...)`, `children(...)`, and `filter(...)` it expands to a
+text-regex filter. In child-mutation actions it uses the JS matcher.
+
 Pseudo‑classes (CSS):
 - Structural: `firstChild`, `lastChild`, `onlyChild`, `nthChild`, `nthLastChild`, `firstOfType`, `lastOfType`, `onlyOfType`, `nthOfType`, `nthLastOfType`
 - State: `checked`, `disabled`, `enabled`, `required`, `optional`, `readOnly`, `readWrite`, `placeholderShown`
@@ -49,6 +58,8 @@ Pseudo‑classes (CSS):
 Composition:
 - `cond.and(a, b, c)` → all must match
 - `cond.or(a, b)` → any may match
+- `cond.true()` → match all
+- `cond.false()` → match none
 - `cond.not(a)`
 - `cond.has(a)` → descendant match (via `:has(...)`)
 - `cond.child(a)` → direct child match (via `:has(> ...)`)
@@ -73,6 +84,7 @@ Tag matching is built-in via `cond.tag("div")`, `cond.tag("nav")`, etc. This is 
 - `filter(cond)` – keep only elements in the current set that match `cond`.
 - `filterAttrCount(count)` – keep only elements with exactly `count` attributes.
 - `filterChildCount(count)` – keep only elements with exactly `count` element children.
+- `branch(fn)` – run an action sub-chain on the current selection and continue with survivors.
 - `trace(label?)` – log the current selection count and chain to the console (for debugging).
 - `traceShadow(label?)` – log shadow-root access details for the current selection.
 - `assertNonEmpty(label?)` – log an error + stack trace if the current selection is empty.
@@ -126,7 +138,7 @@ To remove the first child, use:
 
 Example:
 ```ts
-m()
+monad()
   .root()
   .select(cond.attr("noun", "games_drawer"))
   .branch((b) => b.nextSibling().remove())
@@ -146,7 +158,7 @@ Use state for multi‑step filtering or one‑time mutations that would be awkwa
 
 **One‑time mutation (tab pruning):**
 ```ts
-m()
+monad()
   .root()
   .select(cond.attr("aria-label", "Home timeline"))
   .once("tabs-pruned", (chain) => chain.branch((b) => b.children().first().remove()))
@@ -156,7 +168,7 @@ m()
 **Two‑pass keep/remove (combine CSS + JS filters):**
 ```ts
 // Mark keepers with a JS-only filter, then delete everything else.
-m()
+monad()
   .root()
   .select(cond.id("main-content-homepage_hot"))
   .children(cond.and(cond.tag("div"), cond.empty()))
@@ -164,7 +176,7 @@ m()
   .setState("keep", "1")
   .build();
 
-m()
+monad()
   .root()
   .select(cond.id("main-content-homepage_hot"))
   .removeChildren(cond.not(cond.attr("data-algoblock-state-keep", "1")))
@@ -175,7 +187,7 @@ m()
 ### Shadow DOM traversal
 Shadow DOM is **explicit**. Select the host, then step into its shadow root:
 ```ts
-m()
+monad()
   .root()
   .select(cond.id("left-sidebar-container"))
   .shadowRoot()
@@ -189,7 +201,7 @@ m()
 ### Regex filters (prefilter first)
 Regex is JS‑side and should run **after** a CSS prefilter to keep the set small:
 ```ts
-m()
+monad()
   .root()
   .select(cond.attr("aria-label")) // prefilter
   .filterAttrRegex("aria-label", "^Broadcast", "i")
@@ -201,7 +213,7 @@ m()
 ### Branch (parallel mutations)
 Use `branch` to mutate a sibling/child while keeping the original chain anchored:
 ```ts
-m()
+monad()
   .root()
   .select(cond.attrContains("class", "DivFixedBottomContainer"))
   .branch((b) => b.nextSibling().remove())

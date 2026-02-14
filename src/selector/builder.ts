@@ -3,6 +3,17 @@ import { actions } from "./steps";
 import { rule } from "./types";
 import type { Rule, RuleAction, RuleStep } from "./types";
 
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const classPrefixPattern = (value: string) => `(?:^|\\s)${escapeRegex(value)}\\S*(?:\\s|$)`;
+const classSuffixPattern = (value: string) => `(?:^|\\s)\\S*${escapeRegex(value)}(?:\\s|$)`;
+const textContainsPattern = (value: string) => escapeRegex(value);
+const isClassPrefix = (selector?: Cond): selector is { type: "class-prefix"; value: string } =>
+  !!selector && selector.type === "class-prefix";
+const isClassSuffix = (selector?: Cond): selector is { type: "class-suffix"; value: string } =>
+  !!selector && selector.type === "class-suffix";
+const isTextContains = (selector?: Cond): selector is { type: "text-contains"; value: string } =>
+  !!selector && selector.type === "text-contains";
+
 export interface EntryBuilder {
   root(): ChainBuilder;
 }
@@ -36,7 +47,7 @@ export interface ChainBuilder {
   hide(): ActionBuilder;
   remove(): TerminalBuilder;
   stopMedia(): ActionBuilder;
-  branch(fn: (m: ChainBuilder) => ActionChain): ActionBuilder;
+  branch(fn: (chain: ChainBuilder) => ActionChain): ChainBuilder;
   retainChildren(selector: Cond): ActionBuilder;
   retainChildrenUntil(selector: Cond): ActionBuilder;
   removeChildren(selector: Cond): ActionBuilder;
@@ -46,10 +57,11 @@ export interface ChainBuilder {
   whenState(
     key: string,
     equals: string | null,
-    fn: (m: ActionBuilder) => ActionChain,
+    fn: (chain: ActionBuilder) => ActionChain,
     set?: string
   ): ActionBuilder;
-  once(key: string, fn: (m: ActionBuilder) => ActionChain, value?: string): ActionBuilder;
+  once(key: string, fn: (chain: ActionBuilder) => ActionChain, value?: string): ActionBuilder;
+  build(name?: string): Rule[];
 }
 
 export type WhereSpec = {
@@ -63,7 +75,7 @@ export interface ActionBuilder {
   hide(): ActionBuilder;
   remove(): TerminalBuilder;
   stopMedia(): ActionBuilder;
-  branch(fn: (m: ChainBuilder) => ActionChain): ActionBuilder;
+  branch(fn: (chain: ChainBuilder) => ActionChain): ActionBuilder;
   retainChildren(selector: Cond): ActionBuilder;
   retainChildrenUntil(selector: Cond): ActionBuilder;
   removeChildren(selector: Cond): ActionBuilder;
@@ -73,10 +85,10 @@ export interface ActionBuilder {
   whenState(
     key: string,
     equals: string | null,
-    fn: (m: ActionBuilder) => ActionChain,
+    fn: (chain: ActionBuilder) => ActionChain,
     set?: string
   ): ActionBuilder;
-  once(key: string, fn: (m: ActionBuilder) => ActionChain, value?: string): ActionBuilder;
+  once(key: string, fn: (chain: ActionBuilder) => ActionChain, value?: string): ActionBuilder;
   build(name?: string): Rule[];
 }
 
@@ -90,22 +102,29 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
   private readonly stepsList: RuleStep[];
   private readonly actionList: RuleAction[];
   private readonly terminated: boolean;
+  private readonly mode: "chain" | "action";
 
-  constructor(steps: RuleStep[] = [], actionsList: RuleAction[] = [], terminated = false) {
+  constructor(
+    steps: RuleStep[] = [],
+    actionsList: RuleAction[] = [],
+    terminated = false,
+    mode: "chain" | "action" = "chain"
+  ) {
     this.stepsList = steps;
     this.actionList = actionsList;
     this.terminated = terminated;
+    this.mode = mode;
   }
 
   private withStep(step: RuleStep) {
     if (this.terminated) return this;
-    return new Builder([...this.stepsList, step], this.actionList, this.terminated);
+    return new Builder([...this.stepsList, step], this.actionList, this.terminated, "chain");
   }
 
   private withAction(action: RuleAction) {
     if (this.terminated) return this;
     const isTerminal = action.type === "remove";
-    return new Builder(this.stepsList, [...this.actionList, action], this.terminated || isTerminal);
+    return new Builder(this.stepsList, [...this.actionList, action], this.terminated || isTerminal, "action");
   }
 
   root(): ChainBuilder {
@@ -113,10 +132,34 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
   }
 
   select(selector: Cond): ChainBuilder {
+    if (isTextContains(selector)) {
+      const next = this.withStep({ type: "select", selector: "*" }) as Builder;
+      return next.filterTextRegex(textContainsPattern(selector.value));
+    }
+    if (isClassPrefix(selector)) {
+      const next = this.withStep({ type: "select", selector: condToSelector(cond.attr("class")) }) as Builder;
+      return next.filterAttrRegex("class", classPrefixPattern(selector.value));
+    }
+    if (isClassSuffix(selector)) {
+      const next = this.withStep({ type: "select", selector: condToSelector(cond.attr("class")) }) as Builder;
+      return next.filterAttrRegex("class", classSuffixPattern(selector.value));
+    }
     return this.withStep({ type: "select", selector: condToSelector(selector) }) as ChainBuilder;
   }
 
   children(selector?: Cond): ChainBuilder {
+    if (isTextContains(selector)) {
+      const next = this.withStep({ type: "children" }) as Builder;
+      return next.filterTextRegex(textContainsPattern(selector.value));
+    }
+    if (isClassPrefix(selector)) {
+      const next = this.withStep({ type: "children" }) as Builder;
+      return next.filterAttrRegex("class", classPrefixPattern(selector.value));
+    }
+    if (isClassSuffix(selector)) {
+      const next = this.withStep({ type: "children" }) as Builder;
+      return next.filterAttrRegex("class", classSuffixPattern(selector.value));
+    }
     return this.withStep({
       type: "children",
       selector: selector ? condToSelector(selector) : undefined
@@ -164,10 +207,27 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
   }
 
   closest(selector: Cond): ChainBuilder {
+    if (isClassPrefix(selector)) {
+      const next = this.withStep({ type: "closest", selector: condToSelector(cond.attr("class")) }) as Builder;
+      return next.filterAttrRegex("class", classPrefixPattern(selector.value));
+    }
+    if (isClassSuffix(selector)) {
+      const next = this.withStep({ type: "closest", selector: condToSelector(cond.attr("class")) }) as Builder;
+      return next.filterAttrRegex("class", classSuffixPattern(selector.value));
+    }
     return this.withStep({ type: "closest", selector: condToSelector(selector) }) as ChainBuilder;
   }
 
   filter(selector: Cond): ChainBuilder {
+    if (isTextContains(selector)) {
+      return this.filterTextRegex(textContainsPattern(selector.value));
+    }
+    if (isClassPrefix(selector)) {
+      return this.filterAttrRegex("class", classPrefixPattern(selector.value));
+    }
+    if (isClassSuffix(selector)) {
+      return this.filterAttrRegex("class", classSuffixPattern(selector.value));
+    }
     return this.withStep({ type: "filter", selector: condToSelector(selector) }) as ChainBuilder;
   }
 
@@ -182,6 +242,9 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
   where(spec: WhereSpec): ChainBuilder {
     let next: Builder = this;
     if (spec.cond) {
+      if (Array.isArray(spec.cond) && spec.cond.length === 0) {
+        return next as ChainBuilder;
+      }
       const combined = Array.isArray(spec.cond) ? cond.and(...spec.cond) : spec.cond;
       next = next.withStep({ type: "filter", selector: condToSelector(combined) }) as Builder;
     }
@@ -260,10 +323,17 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
     return this.withAction(actions.stopMedia()) as ActionBuilder;
   }
 
-  branch(fn: (m: ChainBuilder) => ActionChain): ActionBuilder {
-    const branchBuilder = fn(new Builder([{ type: "root" }], []) as ChainBuilder) as Builder;
-    const action = actions.branch(branchBuilder.stepsList, branchBuilder.actionList);
-    return this.withAction(action) as ActionBuilder;
+  branch(fn: (chain: ChainBuilder) => ActionChain): Builder {
+    const branchBuilder = fn(new Builder([{ type: "root" }], [], false, "chain") as ChainBuilder) as Builder;
+    if (this.mode === "action") {
+      const action = actions.branch(branchBuilder.stepsList, branchBuilder.actionList);
+      return this.withAction(action) as Builder;
+    }
+    return this.withStep({
+      type: "branch",
+      steps: branchBuilder.stepsList,
+      actions: branchBuilder.actionList
+    }) as Builder;
   }
 
   retainChildren(selector: Cond): ActionBuilder {
@@ -293,22 +363,27 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
   whenState(
     key: string,
     equals: string | null,
-    fn: (m: ActionBuilder) => ActionChain,
+    fn: (chain: ActionBuilder) => ActionChain,
     set?: string
   ): ActionBuilder {
-    const branchBuilder = fn(new Builder(this.stepsList, []) as ActionBuilder) as Builder;
+    const branchBuilder = fn(new Builder(this.stepsList, [], false, "action") as ActionBuilder) as Builder;
     const action = actions.whenState(key, equals, branchBuilder.actionList, set);
     return this.withAction(action) as ActionBuilder;
   }
 
-  once(key: string, fn: (m: ActionBuilder) => ActionChain, value = "done"): ActionBuilder {
+  once(key: string, fn: (chain: ActionBuilder) => ActionChain, value = "done"): ActionBuilder {
     return this.whenState(key, null, fn, value);
   }
 
   build(name?: string): Rule[] {
-    if (!this.actionList.length) return [];
+    if (!this.actionList.length) {
+      const hasBranchAction = this.stepsList.some(
+        (step) => step.type === "branch" && step.actions && step.actions.length
+      );
+      if (!hasBranchAction) return [];
+    }
     return [rule(this.stepsList, this.actionList, name)];
   }
 }
 
-export const m = (): EntryBuilder => new Builder();
+export const monad = (): EntryBuilder => new Builder();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actions, applyRules, applyRulesInRoot, rule, steps, m, cond } from "../src/selectorRules";
+import { actions, applyRules, applyRulesInRoot, rule, steps, monad, cond } from "../src/selectorRules";
 import { setDebugTraceEnabled } from "../src/debug";
 import { buildTree, buildScopeTree, buildDedupeTree, setup, TestElement, TestShadowRoot } from "./testDom";
 
@@ -68,7 +68,7 @@ test("steps: applyRulesInRoot scopes selection to provided root", () => {
   const { root, content, inside, outside } = buildScopeTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.tag("img")).hide().build();
+  const ruleSet = monad().root().select(cond.tag("img")).hide().build();
   applyRulesInRoot(content as unknown as ParentNode, ruleSet);
 
   assert.equal(inside.styleMap.display, "none");
@@ -127,7 +127,7 @@ test("steps: shadowRoot uses openOrClosedShadowRoot when available", () => {
 
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("host"))
     .shadowRoot()
@@ -159,7 +159,7 @@ test("steps: shadowPath traverses nested shadow roots", () => {
 
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .shadowPath(cond.id("host1"), cond.id("host2"))
     .select(cond.id("target"))
@@ -175,7 +175,7 @@ test("steps: trace does not alter selection", () => {
   const { root, hero, secondary } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.tag("img")).trace("images").hide().build();
+  const ruleSet = monad().root().select(cond.tag("img")).trace("images").hide().build();
   applyRules(ruleSet);
 
   assert.equal(hero.styleMap.display, "none");
@@ -186,7 +186,7 @@ test("steps: traceShadow does not alter selection", () => {
   const { root, hero, secondary } = buildTree();
   setup(root);
 
-  const ruleSet = m().root().select(cond.tag("img")).traceShadow("images").hide().build();
+  const ruleSet = monad().root().select(cond.tag("img")).traceShadow("images").hide().build();
   applyRules(ruleSet);
 
   assert.equal(hero.styleMap.display, "none");
@@ -209,7 +209,7 @@ test("steps: assertNonEmpty logs when selection is empty", () => {
     traceCount += 1;
   };
   try {
-    const ruleSet = m().root().select(cond.id("missing")).assertNonEmpty("missing").hide().build();
+    const ruleSet = monad().root().select(cond.id("missing")).assertNonEmpty("missing").hide().build();
     applyRules(ruleSet);
   } finally {
     console.error = originalError;
@@ -275,7 +275,7 @@ test("steps: complex chain yields expected targets", () => {
   const { root, hero, secondary } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .children()
@@ -296,7 +296,7 @@ test("steps: where composes multiple filters over children", () => {
 
   wrapper.textContent = "Broadcast update";
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .childrenWhere({
@@ -317,7 +317,7 @@ test("steps: whereAll combines multiple conditions", () => {
   const { root, content, card, wrapper } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .childrenWhereAll(cond.tag("div"), cond.className("wrap"))
@@ -336,7 +336,7 @@ test("steps: filterAttrCount keeps only elements with matching attribute count",
   content.append(plain);
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.id("content"))
     .children(cond.tag("div"))
@@ -354,7 +354,7 @@ test("steps: filterChildCount keeps only elements with matching child count", ()
   const { root, content } = buildTree();
   setup(root);
 
-  const ruleSet = m()
+  const ruleSet = monad()
     .root()
     .select(cond.tag("section"))
     .filterChildCount(4)
@@ -362,5 +362,21 @@ test("steps: filterChildCount keeps only elements with matching child count", ()
     .build();
   applyRules(ruleSet);
 
+  assert.equal(content.parentElement, null);
+});
+
+test("steps: branch runs actions and continues with surviving elements", () => {
+  const { root, content, card } = buildTree();
+  setup(root);
+
+  const ruleSet = monad()
+    .root()
+    .select(cond.id("content"))
+    .branch((b) => b.children().first().remove())
+    .remove()
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(card.parentElement, null);
   assert.equal(content.parentElement, null);
 });

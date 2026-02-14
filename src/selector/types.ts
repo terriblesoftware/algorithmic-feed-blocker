@@ -14,6 +14,7 @@ export type RuleStep =
   | { type: "filter-attr-regex"; name: string; pattern: string; flags?: string }
   | { type: "filter-text-regex"; pattern: string; flags?: string }
   | { type: "filter-has-attr-regex"; name: string; pattern: string; flags?: string }
+  | { type: "branch"; steps: RuleStep[]; actions: RuleAction[] }
   | { type: "trace"; label?: string }
   | { type: "trace-shadow"; label?: string }
   | { type: "assert-non-empty"; label?: string }
