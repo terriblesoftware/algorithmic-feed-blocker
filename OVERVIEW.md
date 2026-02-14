@@ -66,9 +66,9 @@ Regex matching is provided as explicit filter steps that run **after** CSS prefi
 - State is stored on elements as `data-algoblock-state-*` attributes.
 
 ## Host handlers
-- **X/Twitter (`hosts/x.ts`)**: checks active home tab; blocks For You only. Applies removal rules and conversation cleanup.
+- **X/Twitter (`hosts/x.ts`)**: blocks For You, Following, Explore, and “Discover more” surfaces; applies conversation cleanup.
 - **Reddit (`hosts/reddit.ts`)**: blocks frontpage-style feeds.
-- **YouTube (`hosts/youtube.ts`)**: Shorts interception + home/watch blocking + prompt flow.
+- **YouTube (`hosts/youtube.ts`)**: blocks homepage recommendations, Shorts (with prompt option), and up-next/related on watch.
 - **TikTok (`hosts/tiktok.ts`)**: blocks For You.
 - **Instagram (`hosts/instagram.ts`)**: blocks feed-like routes (excluding DMs).
 

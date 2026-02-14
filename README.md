@@ -12,9 +12,9 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **No tracking/network**: settings live in `browser.storage.local` only.
 
 ## Supported surfaces
-- **X/Twitter**: For You timeline (Following left intact).
+- **X/Twitter**: For You, Following, Explore, and “Discover more” on tweets.
 - **Reddit**: frontpage-style feeds.
-- **YouTube**: home recommendations + related/up-next on watch (desktop + mobile).
+- **YouTube**: homepage recommendations, Shorts (optional prompt to open in regular player), and up-next/related on watch (desktop + mobile).
 - **TikTok**: For You feed.
 - **Instagram**: feed-like routes (home/explore/reels).
 
