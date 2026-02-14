@@ -1,4 +1,5 @@
 import { isDebugTraceEnabled } from "../debug";
+import { condToSelector, Cond } from "./cond";
 import type { Rule, RuleAction, RuleStep } from "./types";
 
 type ContextNode = Element | ShadowRoot;
@@ -52,6 +53,108 @@ const compileRegex = (pattern: string, flags?: string): RegExp | null => {
   }
 };
 
+const condNeedsJs = (selector: Cond): boolean => {
+  switch (selector.type) {
+    case "attr-count":
+    case "child-count":
+      return true;
+    case "has":
+    case "child":
+    case "not":
+      return condNeedsJs(selector.cond);
+    case "and":
+    case "or":
+    case "is":
+    case "where":
+      return selector.conds.some((cond) => condNeedsJs(cond));
+    default:
+      return false;
+  }
+};
+
+const getAttrCount = (node: Element): number => {
+  const attrs = (node as unknown as { attributes?: { length?: number } }).attributes;
+  if (attrs && typeof attrs.length === "number") return attrs.length;
+  const names = (node as unknown as { getAttributeNames?: () => string[] }).getAttributeNames;
+  if (typeof names === "function") return names.call(node).length;
+  const plain = (node as unknown as { attributes?: Record<string, string> }).attributes;
+  if (plain && typeof plain === "object") return Object.keys(plain).length;
+  return 0;
+};
+
+const matchAttr = (el: Element, name: string, value?: string) => {
+  const current = el.getAttribute(name);
+  if (typeof value === "undefined") return current !== null;
+  return current === value;
+};
+
+const matchAttrOp = (el: Element, name: string, value: string, op: "prefix" | "suffix" | "contains") => {
+  const current = el.getAttribute(name);
+  if (typeof current !== "string") return false;
+  if (op === "prefix") return current.startsWith(value);
+  if (op === "suffix") return current.endsWith(value);
+  return current.includes(value);
+};
+
+const matchesCond = (el: Element, selector: Cond): boolean => {
+  switch (selector.type) {
+    case "tag":
+      return el.tagName.toLowerCase() === selector.name.toLowerCase();
+    case "id":
+      return el.id === selector.value;
+    case "class":
+      return (el.getAttribute("class") || "").split(/\s+/).includes(selector.name);
+    case "attr":
+      return matchAttr(el, selector.name, selector.value);
+    case "attr-prefix":
+      return matchAttrOp(el, selector.name, selector.value, "prefix");
+    case "attr-suffix":
+      return matchAttrOp(el, selector.name, selector.value, "suffix");
+    case "attr-contains":
+      return matchAttrOp(el, selector.name, selector.value, "contains");
+    case "attr-word": {
+      const current = el.getAttribute(selector.name);
+      if (typeof current !== "string") return false;
+      return current.split(/\s+/).includes(selector.value);
+    }
+    case "attr-dash": {
+      const current = el.getAttribute(selector.name);
+      if (typeof current !== "string") return false;
+      return current === selector.value || current.startsWith(`${selector.value}-`);
+    }
+    case "empty":
+      return (el.childNodes?.length ?? el.children.length) === 0 && (el.textContent ?? "") === "";
+    case "attr-count":
+      return getAttrCount(el) === Math.max(0, Math.floor(selector.count));
+    case "child-count":
+      return el.children.length === Math.max(0, Math.floor(selector.count));
+    case "pseudo":
+      try {
+        return el.matches(condToSelector(selector));
+      } catch (_) {
+        return false;
+      }
+    case "has": {
+      const css = condToSelector(selector.cond);
+      const candidates = css === "*" ? el.querySelectorAll("*") : el.querySelectorAll(css);
+      return Array.from(candidates).some((node) => matchesCond(node as Element, selector.cond));
+    }
+    case "child":
+      return Array.from(el.children).some((child) => matchesCond(child, selector.cond));
+    case "not":
+      return !matchesCond(el, selector.cond);
+    case "and":
+      return selector.conds.every((cond) => matchesCond(el, cond));
+    case "or":
+      return selector.conds.some((cond) => matchesCond(el, cond));
+    case "is":
+    case "where":
+      return selector.conds.some((cond) => matchesCond(el, cond));
+    default:
+      return false;
+  }
+};
+
 const describeStep = (step: RuleStep): string => {
   switch (step.type) {
     case "root":
@@ -74,6 +177,10 @@ const describeStep = (step: RuleStep): string => {
       return `closest(${step.selector})`;
     case "filter":
       return `filter(${step.selector})`;
+    case "filter-attr-count":
+      return `filterAttrCount(${step.count})`;
+    case "filter-child-count":
+      return `filterChildCount(${step.count})`;
     case "filter-attr-regex":
       return `filterAttrRegex(${step.name},/${step.pattern}/${step.flags ?? ""})`;
     case "filter-text-regex":
@@ -305,6 +412,22 @@ export const resolveSteps = (steps: RuleStep[], root: ParentNode = document, rul
       } else {
         current = current.filter((node) => isElementNode(node) && node.matches(step.selector));
       }
+    } else if (step.type === "filter-attr-count") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const target = Math.max(0, Math.floor(step.count));
+        current = current.filter((node) => isElementNode(node) && getAttrCount(node) === target);
+      }
+    } else if (step.type === "filter-child-count") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const target = Math.max(0, Math.floor(step.count));
+        current = current.filter((node) => isElementNode(node) && node.children.length === target);
+      }
     } else if (step.type === "filter-attr-regex") {
       if (!started) {
         current = [];
@@ -381,13 +504,21 @@ const hideElements = (elements: Element[]) => {
 };
 
 
-const retainChildrenElements = (elements: Element[], selector: string) => {
+const retainChildrenElements = (elements: Element[], cond: Cond) => {
   elements.forEach((el) => {
     try {
       const children = Array.from((el as Element).children);
+      const css = condToSelector(cond);
+      const needsJs = condNeedsJs(cond);
       const keep = new Set<Element>();
       children.forEach((child) => {
-        if (child.matches(selector)) keep.add(child);
+        if (css !== "*" && !child.matches(css)) return;
+        if (needsJs) {
+          if (!matchesCond(child, cond)) return;
+          keep.add(child);
+          return;
+        }
+        if (css === "*" ? matchesCond(child, cond) : true) keep.add(child);
       });
       children.forEach((child) => {
         if (!keep.has(child)) child.remove();
@@ -396,13 +527,17 @@ const retainChildrenElements = (elements: Element[], selector: string) => {
   });
 };
 
-const retainChildrenUntilElements = (elements: Element[], selector: string) => {
+const retainChildrenUntilElements = (elements: Element[], cond: Cond) => {
   elements.forEach((el) => {
     try {
       const children = Array.from((el as Element).children);
+      const css = condToSelector(cond);
+      const needsJs = condNeedsJs(cond);
       let matched = false;
       children.forEach((child) => {
-        if (matched || child.matches(selector)) {
+        const cssMatch = css === "*" ? true : child.matches(css);
+        const fullMatch = cssMatch && (!needsJs || matchesCond(child, cond));
+        if (matched || fullMatch) {
           matched = true;
           child.remove();
           return;
@@ -412,33 +547,49 @@ const retainChildrenUntilElements = (elements: Element[], selector: string) => {
   });
 };
 
-const removeChildrenElements = (elements: Element[], selector: string) => {
+const removeChildrenElements = (elements: Element[], cond: Cond) => {
   elements.forEach((el) => {
     try {
       const children = Array.from((el as Element).children);
+      const css = condToSelector(cond);
+      const needsJs = condNeedsJs(cond);
       children.forEach((child) => {
-        if (child.matches(selector)) child.remove();
+        if (css !== "*" && !child.matches(css)) return;
+        if (needsJs && !matchesCond(child, cond)) return;
+        child.remove();
       });
     } catch (_) {}
   });
 };
 
-const removeChildrenUntilElements = (elements: Element[], selector: string) => {
+const removeChildrenUntilElements = (elements: Element[], cond: Cond) => {
   elements.forEach((el) => {
     try {
       const children = Array.from((el as Element).children);
-      const index = children.findIndex((child) => child.matches(selector));
+      const css = condToSelector(cond);
+      const needsJs = condNeedsJs(cond);
+      const index = children.findIndex((child) => {
+        if (css !== "*" && !child.matches(css)) return false;
+        if (needsJs && !matchesCond(child, cond)) return false;
+        return true;
+      });
       if (index < 0) return;
       children.slice(0, index).forEach((child) => child.remove());
     } catch (_) {}
   });
 };
 
-const removeChildrenAfterElements = (elements: Element[], selector: string) => {
+const removeChildrenAfterElements = (elements: Element[], cond: Cond) => {
   elements.forEach((el) => {
     try {
       const children = Array.from((el as Element).children);
-      const index = children.findIndex((child) => child.matches(selector));
+      const css = condToSelector(cond);
+      const needsJs = condNeedsJs(cond);
+      const index = children.findIndex((child) => {
+        if (css !== "*" && !child.matches(css)) return false;
+        if (needsJs && !matchesCond(child, cond)) return false;
+        return true;
+      });
       if (index < 0) return;
       children.slice(index + 1).forEach((child) => child.remove());
     } catch (_) {}
@@ -509,23 +660,23 @@ const applyActionToElement = (element: Element, action: RuleAction, ruleName?: s
     return true;
   }
   if (action.type === "retain-children") {
-    retainChildrenElements([element], action.selector);
+    retainChildrenElements([element], action.cond);
     return true;
   }
   if (action.type === "retain-children-until") {
-    retainChildrenUntilElements([element], action.selector);
+    retainChildrenUntilElements([element], action.cond);
     return true;
   }
   if (action.type === "remove-children") {
-    removeChildrenElements([element], action.selector);
+    removeChildrenElements([element], action.cond);
     return true;
   }
   if (action.type === "remove-children-until") {
-    removeChildrenUntilElements([element], action.selector);
+    removeChildrenUntilElements([element], action.cond);
     return true;
   }
   if (action.type === "remove-children-after") {
-    removeChildrenAfterElements([element], action.selector);
+    removeChildrenAfterElements([element], action.cond);
     return true;
   }
   if (action.type === "branch") {

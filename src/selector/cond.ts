@@ -6,17 +6,25 @@ export type Cond =
   | { type: "attr-prefix"; name: string; value: string }
   | { type: "attr-suffix"; name: string; value: string }
   | { type: "attr-contains"; name: string; value: string }
+  | { type: "empty" }
+  | { type: "attr-word"; name: string; value: string }
+  | { type: "attr-dash"; name: string; value: string }
+  | { type: "attr-count"; count: number }
+  | { type: "child-count"; count: number }
+  | { type: "pseudo"; name: string; value?: string }
   | { type: "has"; cond: Cond }
   | { type: "child"; cond: Cond }
   | { type: "not"; cond: Cond }
   | { type: "and"; conds: Cond[] }
-  | { type: "or"; conds: Cond[] };
+  | { type: "or"; conds: Cond[] }
+  | { type: "is"; conds: Cond[] }
+  | { type: "where"; conds: Cond[] };
 
 const escapeAttrValue = (value: string) => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
 const wrapIs = (selector: string) => `:is(${selector})`;
 
-const flatten = (conds: Cond[], type: "and" | "or") =>
+const flatten = (conds: Cond[], type: "and" | "or" | "is" | "where") =>
   conds.flatMap((cond) => (cond.type === type ? cond.conds : [cond]));
 
 export const condToSelector = (selector: Cond): string => {
@@ -37,6 +45,17 @@ export const condToSelector = (selector: Cond): string => {
       return `[${selector.name}$="${escapeAttrValue(selector.value)}"]`;
     case "attr-contains":
       return `[${selector.name}*="${escapeAttrValue(selector.value)}"]`;
+    case "empty":
+      return ":empty";
+    case "attr-word":
+      return `[${selector.name}~="${escapeAttrValue(selector.value)}"]`;
+    case "attr-dash":
+      return `[${selector.name}|="${escapeAttrValue(selector.value)}"]`;
+    case "attr-count":
+    case "child-count":
+      return "*";
+    case "pseudo":
+      return `:${selector.name}${selector.value ? `(${selector.value})` : ""}`;
     case "has":
       return `:has(${condToSelector(selector.cond)})`;
     case "child":
@@ -55,6 +74,18 @@ export const condToSelector = (selector: Cond): string => {
       if (conds.length === 1) return condToSelector(conds[0]);
       return conds.map((cond) => wrapIs(condToSelector(cond))).join(", ");
     }
+    case "is": {
+      const conds = flatten(selector.conds, "is");
+      if (!conds.length) return "*";
+      if (conds.length === 1) return `:is(${condToSelector(conds[0])})`;
+      return `:is(${conds.map((cond) => condToSelector(cond)).join(", ")})`;
+    }
+    case "where": {
+      const conds = flatten(selector.conds, "where");
+      if (!conds.length) return "*";
+      if (conds.length === 1) return `:where(${condToSelector(conds[0])})`;
+      return `:where(${conds.map((cond) => condToSelector(cond)).join(", ")})`;
+    }
     default:
       return "*";
   }
@@ -68,9 +99,46 @@ export const cond = {
   attrPrefix: (name: string, value: string): Cond => ({ type: "attr-prefix", name, value }),
   attrSuffix: (name: string, value: string): Cond => ({ type: "attr-suffix", name, value }),
   attrContains: (name: string, value: string): Cond => ({ type: "attr-contains", name, value }),
+  empty: (): Cond => ({ type: "empty" }),
+  attrWord: (name: string, value: string): Cond => ({ type: "attr-word", name, value }),
+  attrDash: (name: string, value: string): Cond => ({ type: "attr-dash", name, value }),
+  attrCount: (count: number): Cond => ({ type: "attr-count", count }),
+  childCount: (count: number): Cond => ({ type: "child-count", count }),
+  pseudo: (name: string, value?: string): Cond => ({ type: "pseudo", name, value }),
+  root: (): Cond => ({ type: "pseudo", name: "root" }),
+  scope: (): Cond => ({ type: "pseudo", name: "scope" }),
+  firstChild: (): Cond => ({ type: "pseudo", name: "first-child" }),
+  lastChild: (): Cond => ({ type: "pseudo", name: "last-child" }),
+  onlyChild: (): Cond => ({ type: "pseudo", name: "only-child" }),
+  nthChild: (value: string): Cond => ({ type: "pseudo", name: "nth-child", value }),
+  nthLastChild: (value: string): Cond => ({ type: "pseudo", name: "nth-last-child", value }),
+  firstOfType: (): Cond => ({ type: "pseudo", name: "first-of-type" }),
+  lastOfType: (): Cond => ({ type: "pseudo", name: "last-of-type" }),
+  onlyOfType: (): Cond => ({ type: "pseudo", name: "only-of-type" }),
+  nthOfType: (value: string): Cond => ({ type: "pseudo", name: "nth-of-type", value }),
+  nthLastOfType: (value: string): Cond => ({ type: "pseudo", name: "nth-last-of-type", value }),
+  checked: (): Cond => ({ type: "pseudo", name: "checked" }),
+  disabled: (): Cond => ({ type: "pseudo", name: "disabled" }),
+  enabled: (): Cond => ({ type: "pseudo", name: "enabled" }),
+  required: (): Cond => ({ type: "pseudo", name: "required" }),
+  optional: (): Cond => ({ type: "pseudo", name: "optional" }),
+  readOnly: (): Cond => ({ type: "pseudo", name: "read-only" }),
+  readWrite: (): Cond => ({ type: "pseudo", name: "read-write" }),
+  placeholderShown: (): Cond => ({ type: "pseudo", name: "placeholder-shown" }),
+  focus: (): Cond => ({ type: "pseudo", name: "focus" }),
+  focusVisible: (): Cond => ({ type: "pseudo", name: "focus-visible" }),
+  focusWithin: (): Cond => ({ type: "pseudo", name: "focus-within" }),
+  hover: (): Cond => ({ type: "pseudo", name: "hover" }),
+  active: (): Cond => ({ type: "pseudo", name: "active" }),
+  target: (): Cond => ({ type: "pseudo", name: "target" }),
+  link: (): Cond => ({ type: "pseudo", name: "link" }),
+  visited: (): Cond => ({ type: "pseudo", name: "visited" }),
+  lang: (value: string): Cond => ({ type: "pseudo", name: "lang", value }),
   has: (inner: Cond): Cond => ({ type: "has", cond: inner }),
   child: (inner: Cond): Cond => ({ type: "child", cond: inner }),
   not: (inner: Cond): Cond => ({ type: "not", cond: inner }),
   and: (...conds: Cond[]): Cond => ({ type: "and", conds }),
-  or: (...conds: Cond[]): Cond => ({ type: "or", conds })
+  or: (...conds: Cond[]): Cond => ({ type: "or", conds }),
+  is: (...conds: Cond[]): Cond => ({ type: "is", conds }),
+  where: (...conds: Cond[]): Cond => ({ type: "where", conds })
 };

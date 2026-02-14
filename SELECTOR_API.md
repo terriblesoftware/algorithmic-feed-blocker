@@ -20,7 +20,7 @@ const rules = m()
 ```
 
 ## Conditions (`cond`)
-Conditions compile to CSS selectors (no regex here).
+Most conditions compile to CSS selectors (no regex here). A few are **JS-only** and are evaluated in child-mutation actions.
 
 Basics:
 - `cond.tag("nav")`
@@ -28,11 +28,23 @@ Basics:
 - `cond.className("foo")`
 - `cond.attr("aria-label", "Trending")`
 - `cond.attr("aria-label")` (presence)
+- `cond.empty()` (no child nodes, no text)
+- `cond.attrCount(n)` (JS-only; useful in child-mutation actions)
+- `cond.childCount(n)` (JS-only; number of element children)
 
 Attribute matches:
 - `cond.attrPrefix("aria-label", "Broadcast")`
 - `cond.attrSuffix("data-testid", "sidebar")`
 - `cond.attrContains("class", "promo")`
+- `cond.attrWord("rel", "nofollow")` (`[rel~="nofollow"]`)
+- `cond.attrDash("lang", "en")` (`[lang|="en"]`)
+
+Pseudo‑classes (CSS):
+- Structural: `firstChild`, `lastChild`, `onlyChild`, `nthChild`, `nthLastChild`, `firstOfType`, `lastOfType`, `onlyOfType`, `nthOfType`, `nthLastOfType`
+- State: `checked`, `disabled`, `enabled`, `required`, `optional`, `readOnly`, `readWrite`, `placeholderShown`
+- Focus/interaction: `focus`, `focusVisible`, `focusWithin`, `hover`, `active`
+- Other: `root`, `scope`, `target`, `link`, `visited`, `lang("en")`
+- Escape hatch: `cond.pseudo(name, value?)`
 
 Composition:
 - `cond.and(a, b, c)` → all must match
@@ -40,6 +52,11 @@ Composition:
 - `cond.not(a)`
 - `cond.has(a)` → descendant match (via `:has(...)`)
 - `cond.child(a)` → direct child match (via `:has(> ...)`)
+- `cond.is(a, b, c)` → CSS `:is(...)` grouping (OR semantics)
+- `cond.where(a, b, c)` → CSS `:where(...)` grouping (OR semantics, zero specificity)
+
+Note: `cond.attrCount(...)` cannot be expressed in CSS, so it’s only fully honored in **child-mutation actions**
+(`retainChildren`, `removeChildren`, etc.). For chain selection steps, use `filterAttrCount(...)` / `filterChildCount(...)` instead.
 
 ### Tag matching
 Tag matching is built-in via `cond.tag("div")`, `cond.tag("nav")`, etc. This is a normal (non-regex) tag selector.
@@ -54,6 +71,8 @@ Tag matching is built-in via `cond.tag("div")`, `cond.tag("nav")`, etc. This is 
 - `closest(cond)` – nearest ancestor matching `cond`.
 - `nextSibling()` / `prevSibling()` / `siblings()` – sibling navigation.
 - `filter(cond)` – keep only elements in the current set that match `cond`.
+- `filterAttrCount(count)` – keep only elements with exactly `count` attributes.
+- `filterChildCount(count)` – keep only elements with exactly `count` element children.
 - `trace(label?)` – log the current selection count and chain to the console (for debugging).
 - `traceShadow(label?)` – log shadow-root access details for the current selection.
 - `assertNonEmpty(label?)` – log an error + stack trace if the current selection is empty.
@@ -95,6 +114,7 @@ Helpers:
 - `removeChildren(cond)` – remove children that match.
 - `removeChildrenUntil(cond)` – remove children **before** first match (no-op if none).
 - `removeChildrenAfter(cond)` – remove children **after** first match (no-op if none).
+- Child-mutation actions apply **CSS prefiltering first**, then any JS-only conditions (like `cond.attrCount`).
 - `branch(fn)` – run a sub-chain rooted at the current element, then resume the original chain.
   - The branch sub-chain starts from the **current element** (implicit root).
   - If the branch removes the current element, the main chain stops for that element.
@@ -120,3 +140,71 @@ m()
 - `once(key, fn)` – runs `fn` once per element.
 
 State is stored on elements as `data-algoblock-state-*` attributes.
+
+### State patterns (examples)
+Use state for multi‑step filtering or one‑time mutations that would be awkward in pure CSS selectors.
+
+**One‑time mutation (tab pruning):**
+```ts
+m()
+  .root()
+  .select(cond.attr("aria-label", "Home timeline"))
+  .once("tabs-pruned", (chain) => chain.branch((b) => b.children().first().remove()))
+  .build();
+```
+
+**Two‑pass keep/remove (combine CSS + JS filters):**
+```ts
+// Mark keepers with a JS-only filter, then delete everything else.
+m()
+  .root()
+  .select(cond.id("main-content-homepage_hot"))
+  .children(cond.and(cond.tag("div"), cond.empty()))
+  .filterAttrCount(0)
+  .setState("keep", "1")
+  .build();
+
+m()
+  .root()
+  .select(cond.id("main-content-homepage_hot"))
+  .removeChildren(cond.not(cond.attr("data-algoblock-state-keep", "1")))
+  .build();
+```
+
+## Examples
+### Shadow DOM traversal
+Shadow DOM is **explicit**. Select the host, then step into its shadow root:
+```ts
+m()
+  .root()
+  .select(cond.id("left-sidebar-container"))
+  .shadowRoot()
+  .select(cond.id("left-sidebar"))
+  .shadowRoot()
+  .select(cond.attr("noun", "games_drawer"))
+  .remove()
+  .build();
+```
+
+### Regex filters (prefilter first)
+Regex is JS‑side and should run **after** a CSS prefilter to keep the set small:
+```ts
+m()
+  .root()
+  .select(cond.attr("aria-label")) // prefilter
+  .filterAttrRegex("aria-label", "^Broadcast", "i")
+  .parent(2)
+  .remove()
+  .build();
+```
+
+### Branch (parallel mutations)
+Use `branch` to mutate a sibling/child while keeping the original chain anchored:
+```ts
+m()
+  .root()
+  .select(cond.attrContains("class", "DivFixedBottomContainer"))
+  .branch((b) => b.nextSibling().remove())
+  .remove()
+  .build();
+```

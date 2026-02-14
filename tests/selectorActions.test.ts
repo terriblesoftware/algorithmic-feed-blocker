@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actions, applyRules, rule, steps, m, cond } from "../src/selectorRules";
-import { buildTree, setup } from "./testDom";
+import { buildTree, setup, TestElement } from "./testDom";
 
 test("actions: remove deletes matched element", () => {
   const { root, sidebar } = buildTree();
@@ -91,6 +91,39 @@ test("actions: retain-children keeps only matching children", () => {
 
   assert.equal(content.childrenList.length, 1);
   assert.equal(content.childrenList[0]?.id, "card");
+});
+
+test("actions: retain-children honors attrCount in cond", () => {
+  const { root, content } = buildTree();
+  const plain = new TestElement("div");
+  content.append(plain);
+  setup(root);
+
+  const ruleSet = m()
+    .root()
+    .select(cond.id("content"))
+    .retainChildren(cond.and(cond.tag("div"), cond.attrCount(0)))
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(content.childrenList.length, 1);
+  assert.equal(content.childrenList[0], plain);
+});
+
+test("actions: retain-children honors childCount in cond", () => {
+  const { root, content } = buildTree();
+  setup(root);
+
+  const ruleSet = m()
+    .root()
+    .select(cond.id("content"))
+    .retainChildren(cond.childCount(0))
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(content.childrenList.length, 2);
+  assert.equal(content.childrenList.some((child) => child.id === "secondary"), true);
+  assert.equal(content.childrenList.some((child) => child.id === "video"), true);
 });
 
 test("actions: retain-children removes all when no match", () => {

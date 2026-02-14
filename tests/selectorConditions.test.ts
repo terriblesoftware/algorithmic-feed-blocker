@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actions, applyRules, rule, steps, m, cond } from "../src/selectorRules";
-import { buildTree, setup } from "./testDom";
+import { buildTree, setup, TestElement } from "./testDom";
 
 test("conditions: whenState runs only when current state matches", () => {
   const { root, content } = buildTree();
@@ -188,6 +188,37 @@ test("cond: attrContains and attrSuffix match expected nodes", () => {
     .build();
   applyRules(suffixRule);
   assert.equal(card2.parentElement, null);
+});
+
+test("cond: attrWord and attrDash match expected nodes", () => {
+  const root = new TestElement("div", "root");
+  const word = new TestElement("div", "word");
+  const dash = new TestElement("div", "dash");
+  word.setAttribute("data-tags", "alpha beta");
+  dash.setAttribute("lang", "en-US");
+  root.append(word);
+  root.append(dash);
+  setup(root);
+
+  const wordRule = m().root().select(cond.attrWord("data-tags", "beta")).remove().build();
+  applyRules(wordRule);
+  assert.equal(word.parentElement, null);
+
+  const dashRule = m().root().select(cond.attrDash("lang", "en")).remove().build();
+  applyRules(dashRule);
+  assert.equal(dash.parentElement, null);
+});
+
+test("cond: empty matches elements with no children and no text", () => {
+  const { root } = buildTree();
+  const empty = new TestElement("div", "empty");
+  root.append(empty);
+  setup(root);
+
+  const ruleSet = m().root().select(cond.and(cond.tag("div"), cond.empty())).remove().build();
+  applyRules(ruleSet);
+
+  assert.equal(empty.parentElement, null);
 });
 
 test("cond: empty and matches all", () => {

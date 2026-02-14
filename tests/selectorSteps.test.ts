@@ -329,3 +329,38 @@ test("steps: whereAll combines multiple conditions", () => {
   assert.equal(card.styleMap.display, undefined);
   assert.equal(content.styleMap.display, undefined);
 });
+
+test("steps: filterAttrCount keeps only elements with matching attribute count", () => {
+  const { root, content, card, wrapper } = buildTree();
+  const plain = new TestElement("div");
+  content.append(plain);
+  setup(root);
+
+  const ruleSet = m()
+    .root()
+    .select(cond.id("content"))
+    .children(cond.tag("div"))
+    .filterAttrCount(0)
+    .remove()
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(plain.parentElement, null);
+  assert.equal(card.parentElement, content);
+  assert.equal(wrapper.parentElement, content);
+});
+
+test("steps: filterChildCount keeps only elements with matching child count", () => {
+  const { root, content } = buildTree();
+  setup(root);
+
+  const ruleSet = m()
+    .root()
+    .select(cond.tag("section"))
+    .filterChildCount(4)
+    .remove()
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(content.parentElement, null);
+});

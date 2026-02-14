@@ -22,30 +22,6 @@ const youtubeHomeRemoveSelector = any(
 
 const youtubeHomeStopSelector = any(cond.tag("video"), cond.tag("audio"));
 
-const tiktokStopSelector = any(cond.tag("video"), cond.tag("audio"), cond.tag("canvas"));
-const tiktokRemoveSelector = any(
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "recommend")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "Recommend")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "ForYou")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "for-you")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "feed")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "scroll-list")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "browse-feed")),
-  cond.and(cond.tag("div"), cond.attrContains("data-e2e", "video-feed")),
-  cond.id("column-list-container"),
-  cond.and(cond.tag("div"), cond.attrContains("id", "column-list")),
-  cond.and(cond.tag("li"), cond.attrContains("data-e2e", "feed-item")),
-  cond.and(cond.tag("li"), cond.attrContains("data-e2e", "search-video-item")),
-  cond.and(cond.tag("div"), cond.attrContains("class", "FeedNavigationContainer")),
-  cond.and(cond.tag("div"), cond.attrContains("class", "SectionActionBarContainer")),
-  cond.and(cond.tag("div"), cond.attrContains("class", "DivOneColSkeletonContainer")),
-  cond.and(cond.tag("div"), cond.attrContains("class", "DivOneColSkeletonCard")),
-  cond.and(cond.tag("aside"), cond.attrContains("class", "AsideOneColumnSidebar")),
-  cond.and(cond.tag("div"), cond.attrContains("class", "AsideOneColumnSidebar")),
-  cond.tag("video"),
-  cond.tag("canvas")
-);
-
 const instagramRemoveSelector = any(
   cond.and(cond.tag("main"), cond.attr("role", "main")),
   cond.and(cond.tag("div"), cond.attr("role", "feed")),
@@ -266,8 +242,16 @@ export const youtubeWatchRules: { watch: Rule[] } = {
 
 export const tiktokRules: { forYou: Rule[] } = {
   forYou: [
-    ...m().root().select(tiktokRemoveSelector).remove().build(),
-    ...m().root().select(tiktokStopSelector).stopMedia().build()
+    ...m()
+      .root()
+      .select(cond.id("main-content-homepage_hot"))
+      .retainChildren(
+        cond.or(
+          cond.attrContains("class", "DivFixedTopContainer"),
+          cond.and(cond.tag("div"), cond.empty(), cond.attrCount(0))
+        )
+      )
+      .build()
   ]
 };
 

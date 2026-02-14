@@ -1,12 +1,13 @@
 # Algorithmic Feed Blocker (Firefox)
 
-Minimal Firefox extension that blocks algorithmic/recommended feeds on X (Twitter), Reddit, YouTube, TikTok, and Instagram. It uses a single content script, a small optional notice, and a tiny settings popup. No network calls.
+Minimal, efficient Firefox extension that blocks algorithmic/recommended feeds on X (Twitter), Reddit, YouTube, TikTok, and Instagram. It uses a single content script, a small optional notice, and a tiny settings popup. No network calls. The selector engine is powerful but still scoped for tight, deliberate removals.
 
 ## AI-assisted project notice
 This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for the technical deep dive, `SELECTOR_API.md` for the selector API, and `AGENTS.md` for agent-specific rules.
 
 ## What it does
 - **Blocks feeds** via targeted DOM removal (no feed hiding via CSS).
+- **Uses a powerful selector engine** to surgically remove only what’s needed.
 - **Stops autoplay** on blocked surfaces (pause, mute, clear sources, reload).
 - **Runs early** at `document_start` with a short initial burst + observer to catch dynamic hydration.
 - **No tracking/network**: settings live in `browser.storage.local` only.

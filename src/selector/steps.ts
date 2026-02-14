@@ -15,6 +15,8 @@ export const steps = {
   parent: (levels = 1): RuleStep => ({ type: "parent", levels }),
   closest: (selector: Cond): RuleStep => ({ type: "closest", selector: condToSelector(selector) }),
   filter: (selector: Cond): RuleStep => ({ type: "filter", selector: condToSelector(selector) }),
+  filterAttrCount: (count: number): RuleStep => ({ type: "filter-attr-count", count }),
+  filterChildCount: (count: number): RuleStep => ({ type: "filter-child-count", count }),
   filterAttrRegex: (name: string, pattern: string, flags?: string): RuleStep => ({
     type: "filter-attr-regex",
     name,
@@ -51,23 +53,23 @@ export const actions = {
   }),
   retainChildren: (selector: Cond): RuleAction => ({
     type: "retain-children",
-    selector: condToSelector(selector)
+    cond: selector
   }),
   retainChildrenUntil: (selector: Cond): RuleAction => ({
     type: "retain-children-until",
-    selector: condToSelector(selector)
+    cond: selector
   }),
   removeChildren: (selector: Cond): RuleAction => ({
     type: "remove-children",
-    selector: condToSelector(selector)
+    cond: selector
   }),
   removeChildrenUntil: (selector: Cond): RuleAction => ({
     type: "remove-children-until",
-    selector: condToSelector(selector)
+    cond: selector
   }),
   removeChildrenAfter: (selector: Cond): RuleAction => ({
     type: "remove-children-after",
-    selector: condToSelector(selector)
+    cond: selector
   }),
   setState: (key: string, value: string): RuleAction => ({ type: "set-state", key, value }),
   whenState: (key: string, equals: string | null, actionsList?: RuleAction[], set?: string): RuleAction => ({

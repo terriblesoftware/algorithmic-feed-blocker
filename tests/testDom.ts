@@ -193,7 +193,7 @@ const consumeParens = (selector: string, start: number) => {
 const matchAttr = (node: TestElement, content: string) => {
   const trimmed = content.trim();
   if (!trimmed) return false;
-  const opMatch = trimmed.match(/^(.*?)\s*(\^=|\$=|\*=|=)\s*(.*)$/);
+  const opMatch = trimmed.match(/^(.*?)\s*(\^=|\$=|\*=|~=|\|=|=)\s*(.*)$/);
   if (!opMatch) {
     return Object.prototype.hasOwnProperty.call(node.attributes, trimmed);
   }
@@ -209,6 +209,8 @@ const matchAttr = (node: TestElement, content: string) => {
   if (op === "^=") return current.startsWith(value);
   if (op === "$=") return current.endsWith(value);
   if (op === "*=") return current.includes(value);
+  if (op === "~=") return current.split(/\s+/).includes(value);
+  if (op === "|=") return current === value || current.startsWith(`${value}-`);
   return false;
 };
 
@@ -231,6 +233,13 @@ const matchesSelector = (node: TestElement, selector: string) => {
       if (!parsed) return false;
       if (!matchesAnySelector(node, parsed.inner)) return false;
       index = parsed.end;
+      continue;
+    }
+    if (source.startsWith(":empty", index)) {
+      const text = node.textContent ?? "";
+      if (node.childrenList.length > 0) return false;
+      if (text.length > 0) return false;
+      index += ":empty".length;
       continue;
     }
     if (source.startsWith(":not(", index)) {

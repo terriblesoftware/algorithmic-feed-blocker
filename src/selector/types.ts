@@ -9,6 +9,8 @@ export type RuleStep =
   | { type: "parent"; levels?: number }
   | { type: "closest"; selector: string }
   | { type: "filter"; selector: string }
+  | { type: "filter-attr-count"; count: number }
+  | { type: "filter-child-count"; count: number }
   | { type: "filter-attr-regex"; name: string; pattern: string; flags?: string }
   | { type: "filter-text-regex"; pattern: string; flags?: string }
   | { type: "filter-has-attr-regex"; name: string; pattern: string; flags?: string }
@@ -19,15 +21,17 @@ export type RuleStep =
   | { type: "last" }
   | { type: "nth"; index: number };
 
+import type { Cond } from "./cond";
+
 export type RuleAction =
   | { type: "hide" }
   | { type: "remove" }
   | { type: "stop-media" }
-  | { type: "retain-children"; selector: string }
-  | { type: "retain-children-until"; selector: string }
-  | { type: "remove-children"; selector: string }
-  | { type: "remove-children-until"; selector: string }
-  | { type: "remove-children-after"; selector: string }
+  | { type: "retain-children"; cond: Cond }
+  | { type: "retain-children-until"; cond: Cond }
+  | { type: "remove-children"; cond: Cond }
+  | { type: "remove-children-until"; cond: Cond }
+  | { type: "remove-children-after"; cond: Cond }
   | { type: "branch"; steps: RuleStep[]; actions: RuleAction[] }
   | { type: "set-state"; key: string; value: string }
   | { type: "when-state"; key: string; equals: string | null; actions?: RuleAction[]; set?: string };

@@ -21,6 +21,8 @@ export interface ChainBuilder {
   parent(levels?: number): ChainBuilder;
   closest(selector: Cond): ChainBuilder;
   filter(selector: Cond): ChainBuilder;
+  filterAttrCount(count: number): ChainBuilder;
+  filterChildCount(count: number): ChainBuilder;
   where(spec: WhereSpec): ChainBuilder;
   whereAll(...conds: Cond[]): ChainBuilder;
   filterAttrRegex(name: string, pattern: string, flags?: string): ChainBuilder;
@@ -167,6 +169,14 @@ class Builder implements EntryBuilder, ChainBuilder, ActionBuilder, TerminalBuil
 
   filter(selector: Cond): ChainBuilder {
     return this.withStep({ type: "filter", selector: condToSelector(selector) }) as ChainBuilder;
+  }
+
+  filterAttrCount(count: number): ChainBuilder {
+    return this.withStep({ type: "filter-attr-count", count }) as ChainBuilder;
+  }
+
+  filterChildCount(count: number): ChainBuilder {
+    return this.withStep({ type: "filter-child-count", count }) as ChainBuilder;
   }
 
   where(spec: WhereSpec): ChainBuilder {
