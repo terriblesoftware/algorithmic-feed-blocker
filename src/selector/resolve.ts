@@ -1,0 +1,579 @@
+import { isDebugTraceEnabled } from "../debug";
+import type { Rule, RuleAction, RuleStep } from "./types";
+
+type ContextNode = Element | ShadowRoot;
+
+const toArray = <T extends Element>(list: ArrayLike<T>): T[] => Array.from(list);
+
+const isDocumentLike = (root: ParentNode): root is Document =>
+  typeof (root as Document).documentElement !== "undefined";
+
+const isShadowLike = (root: ParentNode): root is ShadowRoot =>
+  typeof (root as ShadowRoot).host !== "undefined" && typeof (root as ShadowRoot).mode !== "undefined";
+
+const isElementNode = (node: ContextNode): node is Element => typeof (node as Element).matches === "function";
+
+const getShadowRoot = (node: Element): ShadowRoot | null => {
+  const anyNode = node as any;
+  const direct =
+    (anyNode.openOrClosedShadowRoot as ShadowRoot | null) ??
+    (anyNode.shadowRoot as ShadowRoot | null) ??
+    null;
+  if (direct) return direct;
+  const wrapped = anyNode.wrappedJSObject as any | undefined;
+  if (!wrapped) return null;
+  return (wrapped.openOrClosedShadowRoot as ShadowRoot | null) ?? (wrapped.shadowRoot as ShadowRoot | null) ?? null;
+};
+
+const dedupe = (elements: ContextNode[]): ContextNode[] => {
+  const out: ContextNode[] = [];
+  const seen = new Set<ContextNode>();
+  for (const el of elements) {
+    if (!el || seen.has(el)) continue;
+    seen.add(el);
+    out.push(el);
+  }
+  return out;
+};
+
+const selectWithin = (context: ContextNode[], selector: string): Element[] => {
+  const out: Element[] = [];
+  for (const node of context) {
+    out.push(...toArray(node.querySelectorAll(selector)));
+  }
+  return out;
+};
+
+const compileRegex = (pattern: string, flags?: string): RegExp | null => {
+  try {
+    return new RegExp(pattern, flags);
+  } catch (_) {
+    return null;
+  }
+};
+
+const describeStep = (step: RuleStep): string => {
+  switch (step.type) {
+    case "root":
+      return "root()";
+    case "select":
+      return `select(${step.selector})`;
+    case "children":
+      return step.selector ? `children(${step.selector})` : "children()";
+    case "shadow-root":
+      return "shadowRoot()";
+    case "next-sibling":
+      return "nextSibling()";
+    case "prev-sibling":
+      return "prevSibling()";
+    case "siblings":
+      return "siblings()";
+    case "parent":
+      return step.levels && step.levels !== 1 ? `parent(${step.levels})` : "parent()";
+    case "closest":
+      return `closest(${step.selector})`;
+    case "filter":
+      return `filter(${step.selector})`;
+    case "filter-attr-regex":
+      return `filterAttrRegex(${step.name},/${step.pattern}/${step.flags ?? ""})`;
+    case "filter-text-regex":
+      return `filterTextRegex(/${step.pattern}/${step.flags ?? ""})`;
+    case "filter-has-attr-regex":
+      return `filterHasAttrRegex(${step.name},/${step.pattern}/${step.flags ?? ""})`;
+    case "trace":
+      return step.label ? `trace(${step.label})` : "trace()";
+    case "trace-shadow":
+      return step.label ? `traceShadow(${step.label})` : "traceShadow()";
+    case "assert-non-empty":
+      return step.label ? `assertNonEmpty(${step.label})` : "assertNonEmpty()";
+    case "first":
+      return "first()";
+    case "last":
+      return "last()";
+    case "nth":
+      return `nth(${step.index})`;
+    default:
+      return "unknown";
+  }
+};
+
+const climbParent = (el: Element, levels: number): Element | null => {
+  let current: Element | null = el;
+  const steps = Math.max(1, Math.floor(levels));
+  for (let i = 0; i < steps; i += 1) {
+    if (!current) return null;
+    current = current.parentElement;
+  }
+  return current;
+};
+
+export const resolveSteps = (steps: RuleStep[], root: ParentNode = document, ruleName?: string): Element[] => {
+  let current: ContextNode[] = [];
+  let started = false;
+  const debugEnabled = isDebugTraceEnabled();
+  const traceSteps: string[] = [];
+  const currentCount = () => (started ? current.length : 0);
+  const logPrefix = ruleName ? `[algoblock][${ruleName}]` : "[algoblock]";
+  const logTrace = (step: RuleStep) => {
+    if (!debugEnabled) return;
+    const payload = {
+      rule: ruleName,
+      step: describeStep(step),
+      count: currentCount(),
+      chain: traceSteps.join(" -> ")
+    };
+    console.log(`${logPrefix} trace`, payload);
+  };
+  const logShadow = (step: RuleStep) => {
+    if (!debugEnabled) return;
+    const elements = current
+      .filter((node): node is Element => isElementNode(node))
+      .slice(0, 5)
+      .map((el) => {
+        const wrapped = (el as any).wrappedJSObject as any | undefined;
+        return {
+          tag: el.tagName.toLowerCase(),
+          id: el.id || null,
+          class: (el as HTMLElement).className || null,
+          hasOpenOrClosed: Boolean((el as any).openOrClosedShadowRoot),
+          hasShadowRoot: Boolean((el as any).shadowRoot),
+          hasWrapped: Boolean(wrapped),
+          wrappedOpenOrClosed: Boolean(wrapped?.openOrClosedShadowRoot),
+          wrappedShadowRoot: Boolean(wrapped?.shadowRoot)
+        };
+      });
+    const payload = {
+      rule: ruleName,
+      step: describeStep(step),
+      count: currentCount(),
+      chain: traceSteps.join(" -> "),
+      elements
+    };
+    console.log(`${logPrefix} traceShadow`, payload);
+  };
+  const logAssert = (step: RuleStep) => {
+    if (!debugEnabled) return;
+    if (currentCount() > 0) return;
+    const payload = {
+      rule: ruleName,
+      step: describeStep(step),
+      count: currentCount(),
+      chain: traceSteps.join(" -> ")
+    };
+    console.error(`${logPrefix} assertNonEmpty failed`, payload);
+    console.trace(`${logPrefix} assertNonEmpty trace`);
+  };
+  for (const step of steps) {
+    if (step.type === "trace") {
+      if (debugEnabled) {
+        traceSteps.push(describeStep(step));
+        logTrace(step);
+      }
+      continue;
+    }
+    if (step.type === "trace-shadow") {
+      if (debugEnabled) {
+        traceSteps.push(describeStep(step));
+        logShadow(step);
+      }
+      continue;
+    }
+    if (step.type === "assert-non-empty") {
+      if (debugEnabled) {
+        traceSteps.push(describeStep(step));
+        logAssert(step);
+      }
+      continue;
+    }
+    if (step.type === "root") {
+      if (isDocumentLike(root)) {
+        const rootEl = root.documentElement || root.body || root.head || null;
+        current = rootEl ? [rootEl] : [];
+      } else if (isShadowLike(root)) {
+        current = [root];
+      } else {
+        current = "querySelectorAll" in (root as ParentNode) ? [root as Element] : [];
+      }
+      started = true;
+    } else if (step.type === "select") {
+      if (!started) {
+        current = toArray(root.querySelectorAll(step.selector));
+        started = true;
+      } else {
+        current = selectWithin(current, step.selector);
+      }
+    } else if (step.type === "children") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          const children = toArray(node.children);
+          if (step.selector) {
+            out.push(...children.filter((child) => child.matches(step.selector!)));
+          } else {
+            out.push(...children);
+          }
+        }
+        current = out;
+      }
+    } else if (step.type === "shadow-root") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: ContextNode[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const shadow = getShadowRoot(node);
+          if (shadow) out.push(shadow);
+        }
+        current = dedupe(out);
+      }
+    } else if (step.type === "next-sibling") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const next = node.nextElementSibling;
+          if (next) out.push(next);
+        }
+        current = out;
+      }
+    } else if (step.type === "prev-sibling") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const prev = node.previousElementSibling;
+          if (prev) out.push(prev);
+        }
+        current = out;
+      }
+    } else if (step.type === "siblings") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const parent = node.parentElement;
+          if (!parent) continue;
+          const siblings = toArray(parent.children).filter((child) => child !== node);
+          out.push(...siblings);
+        }
+        current = out;
+      }
+    } else if (step.type === "parent") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const parent = climbParent(node, step.levels ?? 1);
+          if (parent) out.push(parent);
+        }
+        current = out;
+      }
+    } else if (step.type === "closest") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const out: Element[] = [];
+        for (const node of current) {
+          if (!isElementNode(node)) continue;
+          const found = node.closest(step.selector);
+          if (found) out.push(found);
+        }
+        current = out;
+      }
+    } else if (step.type === "filter") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        current = current.filter((node) => isElementNode(node) && node.matches(step.selector));
+      }
+    } else if (step.type === "filter-attr-regex") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const regex = compileRegex(step.pattern, step.flags);
+        if (!regex) {
+          current = [];
+        } else {
+          current = current.filter((node) => {
+            if (!isElementNode(node)) return false;
+            const value = node.getAttribute(step.name);
+            return typeof value === "string" && regex.test(value);
+          });
+        }
+      }
+    } else if (step.type === "filter-text-regex") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const regex = compileRegex(step.pattern, step.flags);
+        if (!regex) {
+          current = [];
+        } else {
+          current = current.filter((node) => {
+            if (!isElementNode(node)) return false;
+            const text = (node.textContent ?? "").trim();
+            return regex.test(text);
+          });
+        }
+      }
+    } else if (step.type === "filter-has-attr-regex") {
+      if (!started) {
+        current = [];
+        started = true;
+      } else {
+        const regex = compileRegex(step.pattern, step.flags);
+        if (!regex) {
+          current = [];
+        } else {
+          current = current.filter((node) => {
+            if (!isElementNode(node)) return false;
+            const matches = node.querySelectorAll(`[${step.name}]`);
+            return Array.from(matches).some((match) => {
+              const value = match.getAttribute(step.name);
+              return typeof value === "string" && regex.test(value);
+            });
+          });
+        }
+      }
+    } else if (step.type === "first") {
+      current = current.length ? [current[0]] : [];
+      started = true;
+    } else if (step.type === "last") {
+      current = current.length ? [current[current.length - 1]] : [];
+      started = true;
+    } else if (step.type === "nth") {
+      const idx = Math.floor(step.index);
+      current = idx >= 0 && idx < current.length ? [current[idx]] : [];
+      started = true;
+    }
+    if (debugEnabled) traceSteps.push(describeStep(step));
+  }
+  return dedupe(current).filter((node): node is Element => isElementNode(node));
+};
+
+const hideElements = (elements: Element[]) => {
+  elements.forEach((el) => {
+    try {
+      if ("style" in el) (el as HTMLElement).style.setProperty("display", "none", "important");
+    } catch (_) {}
+  });
+};
+
+
+const retainChildrenElements = (elements: Element[], selector: string) => {
+  elements.forEach((el) => {
+    try {
+      const children = Array.from((el as Element).children);
+      const keep = new Set<Element>();
+      children.forEach((child) => {
+        if (child.matches(selector)) keep.add(child);
+      });
+      children.forEach((child) => {
+        if (!keep.has(child)) child.remove();
+      });
+    } catch (_) {}
+  });
+};
+
+const retainChildrenUntilElements = (elements: Element[], selector: string) => {
+  elements.forEach((el) => {
+    try {
+      const children = Array.from((el as Element).children);
+      let matched = false;
+      children.forEach((child) => {
+        if (matched || child.matches(selector)) {
+          matched = true;
+          child.remove();
+          return;
+        }
+      });
+    } catch (_) {}
+  });
+};
+
+const removeChildrenElements = (elements: Element[], selector: string) => {
+  elements.forEach((el) => {
+    try {
+      const children = Array.from((el as Element).children);
+      children.forEach((child) => {
+        if (child.matches(selector)) child.remove();
+      });
+    } catch (_) {}
+  });
+};
+
+const removeChildrenUntilElements = (elements: Element[], selector: string) => {
+  elements.forEach((el) => {
+    try {
+      const children = Array.from((el as Element).children);
+      const index = children.findIndex((child) => child.matches(selector));
+      if (index < 0) return;
+      children.slice(0, index).forEach((child) => child.remove());
+    } catch (_) {}
+  });
+};
+
+const removeChildrenAfterElements = (elements: Element[], selector: string) => {
+  elements.forEach((el) => {
+    try {
+      const children = Array.from((el as Element).children);
+      const index = children.findIndex((child) => child.matches(selector));
+      if (index < 0) return;
+      children.slice(index + 1).forEach((child) => child.remove());
+    } catch (_) {}
+  });
+};
+
+const removeElements = (elements: Element[]) => {
+  elements.forEach((el) => {
+    try {
+      el.remove();
+    } catch (_) {}
+  });
+};
+
+const isElementAlive = (el: Element) => {
+  const anyEl = el as any;
+  if (typeof anyEl.isConnected === "boolean") return anyEl.isConnected;
+  return true;
+};
+
+const sanitizeStateKey = (key: string) =>
+  (key || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-");
+
+const stateAttr = (key: string) => `data-algoblock-state-${sanitizeStateKey(key)}`;
+
+const getState = (el: Element, key: string): string | null => {
+  try {
+    return el.getAttribute(stateAttr(key));
+  } catch (_) {
+    return null;
+  }
+};
+
+const setState = (el: Element, key: string, value: string) => {
+  try {
+    el.setAttribute(stateAttr(key), value);
+  } catch (_) {}
+};
+
+const stopMediaElements = (elements: Element[]) => {
+  elements.forEach((media) => {
+    try {
+      if (typeof (media as any).pause === "function") (media as any).pause();
+      if ("muted" in (media as any)) (media as any).muted = true;
+      if ("currentTime" in (media as any)) (media as any).currentTime = 0;
+      if (media instanceof HTMLElement) media.removeAttribute("autoplay");
+      if ("src" in (media as any)) (media as any).src = "";
+      if (media instanceof HTMLElement) media.removeAttribute("src");
+      if (typeof (media as any).load === "function") (media as any).load();
+    } catch (_) {}
+  });
+};
+
+const applyActionToElement = (element: Element, action: RuleAction, ruleName?: string): boolean => {
+  if (action.type === "hide") {
+    hideElements([element]);
+    return true;
+  }
+  if (action.type === "remove") {
+    removeElements([element]);
+    return false;
+  }
+  if (action.type === "stop-media") {
+    stopMediaElements([element]);
+    return true;
+  }
+  if (action.type === "retain-children") {
+    retainChildrenElements([element], action.selector);
+    return true;
+  }
+  if (action.type === "retain-children-until") {
+    retainChildrenUntilElements([element], action.selector);
+    return true;
+  }
+  if (action.type === "remove-children") {
+    removeChildrenElements([element], action.selector);
+    return true;
+  }
+  if (action.type === "remove-children-until") {
+    removeChildrenUntilElements([element], action.selector);
+    return true;
+  }
+  if (action.type === "remove-children-after") {
+    removeChildrenAfterElements([element], action.selector);
+    return true;
+  }
+  if (action.type === "branch") {
+    const targets = resolveSteps(action.steps, element, ruleName);
+    if (targets.length && action.actions?.length) {
+      targets.forEach((target) => {
+        let alive = true;
+        for (const next of action.actions) {
+          if (!alive) break;
+          alive = applyActionToElement(target, next, ruleName);
+        }
+      });
+    }
+    return isElementAlive(element);
+  }
+  if (action.type === "set-state") {
+    setState(element, action.key, action.value);
+    return true;
+  }
+  if (action.type === "when-state") {
+    const current = getState(element, action.key);
+    if (current !== action.equals) return true;
+    let alive = true;
+    if (action.actions?.length) {
+      for (const next of action.actions) {
+        if (!alive) break;
+        alive = applyActionToElement(element, next, ruleName);
+      }
+    }
+    if (alive && typeof action.set !== "undefined") setState(element, action.key, action.set);
+    return alive;
+  }
+  return true;
+};
+
+export const applyRulesInRoot = (root: ParentNode, rules: Rule[]) => {
+  for (const r of rules) {
+    if (!r.actions.length) continue;
+    const targets = resolveSteps(r.steps, root, r.name);
+    if (!targets.length) continue;
+    targets.forEach((el) => {
+      let alive = true;
+      for (const action of r.actions) {
+        if (!alive) break;
+        alive = applyActionToElement(el, action, r.name);
+      }
+    });
+  }
+};
+
+export const applyRules = (rules: Rule[]) => applyRulesInRoot(document, rules);

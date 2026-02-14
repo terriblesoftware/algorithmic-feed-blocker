@@ -6,6 +6,7 @@ export interface Settings {
   shortsRedirectMode: ShortsMode;
   shortsPromptDurationSec: number;
   theme: Theme;
+  debugTrace: boolean;
 }
 
 export const defaults: Settings = {
@@ -13,7 +14,8 @@ export const defaults: Settings = {
   noticeDurationSec: 5,
   shortsRedirectMode: "prompt",
   shortsPromptDurationSec: 8,
-  theme: "system"
+  theme: "system",
+  debugTrace: false
 };
 
 declare const browser: any;
@@ -51,7 +53,8 @@ function apply(stored: Partial<Settings>) {
     shortsRedirectMode: normalizeShortsMode(s.shortsRedirectMode),
     shortsPromptDurationSec:
       typeof s.shortsPromptDurationSec === "number" ? s.shortsPromptDurationSec : defaults.shortsPromptDurationSec,
-    theme: normalizeTheme((s as any).theme)
+    theme: normalizeTheme((s as any).theme),
+    debugTrace: typeof s.debugTrace === "boolean" ? s.debugTrace : defaults.debugTrace
   };
   settingsState.loaded = true;
 }
@@ -94,6 +97,7 @@ export function wireSettings(onChange: () => void) {
     if (changes.shortsPromptDurationSec)
       s.shortsPromptDurationSec = Number(changes.shortsPromptDurationSec.newValue) || defaults.shortsPromptDurationSec;
     if ((changes as any).theme) s.theme = normalizeTheme((changes as any).theme.newValue);
+    if ((changes as any).debugTrace) s.debugTrace = !!(changes as any).debugTrace.newValue;
     settingsState.settings = s;
     if (onChange) onChange();
   });

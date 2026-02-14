@@ -3,7 +3,8 @@ const defaults = {
   noticeDurationSec: 5,
   shortsRedirectMode: "prompt",
   shortsPromptDurationSec: 8,
-  theme: "system"
+  theme: "system",
+  debugTrace: false
 };
 
 function showStatus(text) {
@@ -36,6 +37,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const shortsRadios = Array.from(document.querySelectorAll('input[name="shortsMode"]'));
   const shortsPromptDuration = document.getElementById("shortsPromptDuration");
   const themeRadios = Array.from(document.querySelectorAll('input[name="theme"]'));
+  const debugToggle = document.getElementById("toggleDebugTrace");
 
   const settings = await loadSettings();
   toggle.checked = !!settings.showNotice;
@@ -55,6 +57,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   themeRadios.forEach((radio) => {
     radio.checked = radio.value === currentTheme;
   });
+  debugToggle.checked = !!settings.debugTrace;
   applyPopupTheme(currentTheme);
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   if (mq) mq.addEventListener("change", () => applyPopupTheme(currentTheme));
@@ -92,4 +95,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     })
   );
+
+  debugToggle.addEventListener("change", () => {
+    saveSettings({ debugTrace: debugToggle.checked });
+  });
 });

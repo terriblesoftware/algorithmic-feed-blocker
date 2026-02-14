@@ -1,6 +1,6 @@
 node_modules/
 package-lock.json
-content.js
+algoblock-content.js
 test-dist/
 *.xpi
 *.zip

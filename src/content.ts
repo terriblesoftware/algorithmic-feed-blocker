@@ -1,6 +1,7 @@
 import { css } from "./style";
 import { injectStyle, setAttr, appendToRoot } from "./dom";
 import { loadSettings, wireSettings, settingsState, Theme } from "./settings";
+import { setDebugTraceEnabled } from "./debug";
 import { allHostFlags, detectHost } from "./hostRegistry";
 
 const host = location.hostname || "";
@@ -102,6 +103,7 @@ function update() {
     clearFlags();
     return;
   }
+  setDebugTraceEnabled(!!settingsState.settings.debugTrace);
   const message = activeHost.handle();
   applyTheme(settingsState.settings.theme);
 
@@ -134,6 +136,7 @@ function init() {
 
   wireSettings(() => {
     applyTheme(settingsState.settings.theme);
+    setDebugTraceEnabled(!!settingsState.settings.debugTrace);
     update();
   });
 

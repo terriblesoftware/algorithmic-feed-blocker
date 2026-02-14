@@ -38,7 +38,7 @@
         "*://*.instagram.com/*",
         "*://instagram.com/*"
       ],
-      "js": ["content.js"],
+      "js": ["algoblock-content.js"],
       "run_at": "document_start"
     }
   ]

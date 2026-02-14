@@ -46,16 +46,18 @@ export function handleYouTube(): string {
 
   const homeBlock =
     path === "/" ||
+    path.startsWith("/feed/") ||
     path.startsWith("/feed/explore") ||
     path.startsWith("/feed/what_to_watch") ||
     path.startsWith("/feed/today");
   const watchBlock = path.startsWith("/watch");
+  const isMobileHost = location.hostname.startsWith("m.");
   setAttr("data-algoblock-youtube-home", homeBlock);
   setAttr("data-algoblock-youtube-watch", watchBlock);
   setAttr("data-algoblock-youtube-shorts", false);
 
   if (homeBlock) {
-    applyRules(youtubeRules.home);
+    applyRules(isMobileHost ? youtubeRules.homeMobile : youtubeRules.home);
     return "Recommendations blocked.";
   }
   if (watchBlock) {
