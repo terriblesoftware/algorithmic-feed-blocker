@@ -96,6 +96,7 @@ test("steps: shadowRoot scopes selection inside shadow DOM", () => {
   const shadow = new TestShadowRoot(host);
   shadow.append(inside);
   (host as any).shadowRoot = shadow;
+  (host as any).openOrClosedShadowRoot = shadow;
 
   setup(root);
 
@@ -107,6 +108,36 @@ test("steps: shadowRoot scopes selection inside shadow DOM", () => {
 
   assert.equal(inside.parentNode, null);
   assert.equal(light.parentElement?.id, "root");
+});
+
+test("steps: shadowRoot uses openOrClosedShadowRoot when available", () => {
+  const root = new TestElement("div", "root");
+  const host = new TestElement("div", "host");
+  const light = new TestElement("div", "light");
+  const inside = new TestElement("span", "inside");
+  const hidden = new TestElement("span", "hidden");
+  root.append(host);
+  root.append(light);
+
+  const shadow = new TestShadowRoot(host);
+  shadow.append(inside);
+  (host as any).openOrClosedShadowRoot = shadow;
+  (host as any).shadowRoot = null;
+  host.append(hidden);
+
+  setup(root);
+
+  const ruleSet = m()
+    .root()
+    .select(cond.id("host"))
+    .shadowRoot()
+    .select(cond.id("inside"))
+    .remove()
+    .build();
+  applyRules(ruleSet);
+
+  assert.equal(inside.parentNode, null);
+  assert.equal(hidden.parentElement, host);
 });
 
 test("steps: shadowPath traverses nested shadow roots", () => {

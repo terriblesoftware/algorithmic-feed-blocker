@@ -66,7 +66,7 @@ test("actions: branch can remove a derived sibling then the original", () => {
   assert.equal(card.parentElement, null);
 });
 
-test("actions: branch removing current element stops later actions", () => {
+test("actions: branch removing current element does not stop later actions", () => {
   const { root, content } = buildTree();
   setup(root);
 
@@ -79,7 +79,7 @@ test("actions: branch removing current element stops later actions", () => {
   applyRules(ruleSet);
 
   assert.equal(content.parentElement, null);
-  assert.equal(content.getAttribute("data-algoblock-state-after"), null);
+  assert.equal(content.getAttribute("data-algoblock-state-after"), "1");
 });
 
 test("actions: retain-children keeps only matching children", () => {

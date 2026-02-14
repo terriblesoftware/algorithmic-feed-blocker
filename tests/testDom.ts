@@ -14,6 +14,7 @@ export class TestElement {
   public loaded = false;
   public src = "";
   public autoplay = false;
+  public openOrClosedShadowRoot: TestShadowRoot | null = null;
 
   constructor(public tagName: string, public id = "") {
     if (id) this.attributes.id = id;
