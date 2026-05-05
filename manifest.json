@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Algorithmic Feed Blocker",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Minimal blocker that hides algorithmic feeds (For You, recommended, timelines) on X/Twitter, Reddit, YouTube, TikTok, and Instagram.",
   "permissions": ["storage"],
   "browser_specific_settings": {
