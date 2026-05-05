@@ -8,6 +8,15 @@ const defaults = {
   "ui.debugTrace": false
 };
 
+const legacyMap = {
+  showNotice: "ui.showNotice",
+  noticeDurationSec: "ui.noticeDurationSec",
+  theme: "ui.theme",
+  debugTrace: "ui.debugTrace",
+  shortsRedirectMode: "youtube.shortsRedirectMode",
+  shortsPromptDurationSec: "youtube.shortsPromptDurationSec"
+};
+
 function showStatus(text) {
   const el = document.getElementById("status");
   el.textContent = text;
@@ -17,8 +26,26 @@ function showStatus(text) {
 }
 
 async function loadSettings() {
-  const stored = await browser.storage.local.get(Object.keys(defaults));
-  return { ...defaults, ...stored };
+  const legacyKeys = Object.keys(legacyMap);
+  const stored = await browser.storage.local.get([...Object.keys(defaults), ...legacyKeys]);
+  const merged = { ...defaults, ...stored };
+  const toSet = {};
+  const toRemove = [];
+  legacyKeys.forEach((legacy) => {
+    if (typeof stored[legacy] === "undefined") return;
+    const nextKey = legacyMap[legacy];
+    if (typeof stored[nextKey] !== "undefined") return;
+    merged[nextKey] = stored[legacy];
+    toSet[nextKey] = stored[legacy];
+    toRemove.push(legacy);
+  });
+  if (toRemove.length) {
+    try {
+      await browser.storage.local.set(toSet);
+      await browser.storage.local.remove(toRemove);
+    } catch (_) {}
+  }
+  return merged;
 }
 
 const applyPopupTheme = (value) => {

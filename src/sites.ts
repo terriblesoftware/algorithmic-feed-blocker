@@ -169,7 +169,6 @@ export const sites: HostEntry[] = [
     }),
     route("/watch/**", {
       flags: ["data-algoblock-youtube-watch"],
-      message: "Up next blocked.",
       selectors: [
         monad()
           .root()
@@ -217,7 +216,12 @@ export const sites: HostEntry[] = [
       selectors: [
         monad().root().select(cond.id("column-list-container")).branch((b) => b.nextSibling().remove()).remove(),
         monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("DivOneColSkeletonCard")).hide(),
-        monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("ActionItemPlaceHolder")).hide()
+        monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("ActionItemPlaceHolder")).hide(),
+        monad().root().select(cond.id("app")).select(cond.attr("data-e2e", "video-card")).removeChildren(cond.true()),
+        monad().root().select(cond.id("app")).select(cond.classSuffix("NavTab")).children().nth(1).remove(),
+        monad().root().select(cond.id("app")).select(cond.classSuffix("DivLoadingContainer")).remove(),
+        monad().root().select(cond.id("app")).select(cond.classSuffix("DivOpenTikTokButtonWrapper")).remove(),
+        monad().root().select(cond.id("app")).select(cond.attr("data-e2e", "nav-foryou")).remove()
       ]
     }),
     route(
@@ -229,14 +233,46 @@ export const sites: HostEntry[] = [
         selectors: [
           monad().root().select(cond.id("column-list-container")).branch((b) => b.nextSibling().remove()).remove(),
           monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("DivOneColSkeletonCard")).hide(),
-          monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("ActionItemPlaceHolder")).hide()
+          monad().root().select(cond.id("main-content-homepage_follow")).select(cond.classSuffix("ActionItemPlaceHolder")).hide(),
+          monad().root().select(cond.id("app")).select(cond.attr("data-e2e", "video-card")).removeChildren(cond.true()),
+          monad().root().select(cond.id("app")).select(cond.classSuffix("NavTab")).children().nth(1).remove(),
+          monad().root().select(cond.id("app")).select(cond.classSuffix("DivLoadingContainer")).remove(),
+          monad().root().select(cond.id("app")).select(cond.classSuffix("DivOpenTikTokButtonWrapper")).remove(),
+          monad().root().select(cond.id("app")).select(cond.attr("data-e2e", "nav-foryou")).remove()
         ]
       })
     ),
     route("/explore/**", {
       message: "Explore blocked.",
       hooks: [hook.mediaGuard({ htmlMedia: true, webAudio: true })],
-      selectors: [monad().root().select(cond.id("main-content-explore_page")).removeChildren(cond.true())]
+      selectors: [
+        monad().root().select(cond.id("main-content-explore_page")).removeChildren(cond.true()),
+        monad().root().select(cond.id("app")).select(cond.classSuffix("DivOpenTikTokButtonWrapper")).remove(),
+        monad().root().select(cond.id("app")).select(cond.attr("data-e2e", "nav-foryou")).remove()
+      ]
+    }),
+    route("/discover/**", {
+      message: "Discover blocked.",
+      hooks: [hook.mediaGuard({ htmlMedia: true, webAudio: true })],
+      selectors: [
+        monad().root().select(cond.id("app"))
+          .select(cond.classSuffix("DivNewDiscoverContainer"))
+          .retainChildren(cond.or(
+              cond.classSuffix("DivPlaceholder"),
+              cond.classSuffix("DivContainer"),
+              cond.classSuffix("DivVideoListContainer"),
+              cond.attr("data-e2e", "load-more-bottom"),
+              cond.className("matrix-smart-wrapper")
+          )),
+        monad().root().select(cond.id("app"))
+          .select(cond.classSuffix("DivNewDiscoverContainer"))
+          .select(cond.className("matrix-smart-wrapper"))
+          .removeChildren(cond.true()),
+        monad().root().select(cond.id("app"))
+          .select(cond.classSuffix("DivNewDiscoverContainer"))
+          .select(cond.classSuffix("DivVideoListContainer"))
+          .removeChildren(cond.true())
+      ]
     }),
     route("/live/**", {
       message: "Live blocked.",

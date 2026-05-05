@@ -137,6 +137,23 @@ const allStorageKeys = Array.from(
   new Set(schema.flatMap((entry) => [entry.path, ...(entry.legacy || [])]))
 );
 
+function migrateLegacy(stored: Record<string, any>) {
+  const updates: Record<string, any> = {};
+  const removals: string[] = [];
+  schema.forEach((entry) => {
+    const legacy = entry.legacy || [];
+    if (!legacy.length) return;
+    const currentValue =
+      stored && Object.prototype.hasOwnProperty.call(stored, entry.path) ? stored[entry.path] : undefined;
+    if (typeof currentValue !== "undefined") return;
+    const legacyValue = legacy.map((key) => stored?.[key]).find((value) => typeof value !== "undefined");
+    if (typeof legacyValue === "undefined") return;
+    updates[entry.path] = legacyValue;
+    removals.push(...legacy);
+  });
+  return { updates, removals };
+}
+
 function apply(stored: Record<string, any>) {
   const next = cloneDefaults();
   schema.forEach((entry) => {
@@ -159,7 +176,19 @@ export function loadSettings(): Promise<Settings> {
     }
     const keys = allStorageKeys;
     const applyCb = (res: any) => {
-      apply(res || {});
+      const stored = res || {};
+      const migration = migrateLegacy(stored);
+      if (migration.removals.length) {
+        try {
+          browserApi.storage.local.set(migration.updates);
+          browserApi.storage.local.remove(migration.removals);
+        } catch (_) {}
+        Object.assign(stored, migration.updates);
+        migration.removals.forEach((key) => {
+          delete stored[key];
+        });
+      }
+      apply(stored);
       resolve(settingsState.settings);
     };
     try {
