@@ -21,6 +21,7 @@ const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
       <h2 data-expect="hide"><div><div><a data-e2e="nav-live">LIVE</a></div></div></h2>
       <h2 data-expect="show"><div><a data-e2e="nav-friends">Friends</a></div></h2>
       <a data-e2e="nav-foryou" data-expect="hide">collapsed sidebar</a>
+      <div class="css-1dz548d-7937d88b--DivUserContainer e3ll3zf0" data-expect="hide"><p>Following accounts</p><div><ul class="css-bcb9b7-7937d88b--UlAccountList e5akhhj4"></ul></div></div>
     </div>
     <div id="column-list-container" data-expect="hide"></div><div data-expect="hide">next</div><div data-expect="show">after</div>
     <div id="main-content-homepage_follow"><div class="css-z-DivOneColSkeletonCard" data-expect="hide"></div><div data-expect="show"></div></div>`],

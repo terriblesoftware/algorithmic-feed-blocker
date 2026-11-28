@@ -37,6 +37,7 @@ const siteView = (site: Site) => {
   return [
     h("header", { className: "popup-header" }, back()),
     h("div", { className: "master" }, switchRow(`site-${site.id}`, site.name, undefined, on, (v) => toggle(site.id, v))),
+    site.note && h("p", { className: "note" }, site.note),
     h(
       "div",
       { className: on ? "group" : "group off", inert: !on },

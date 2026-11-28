@@ -21,7 +21,7 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **YouTube** (desktop + m.): home feed, subscriptions feed (opt-in), related videos, end screens, Shorts (shelves, tabs, player).
 - **Any other site** you add, with your own rules (Firefox asks for access to that site when you add it).
 - **TikTok**: For You, Following, Explore, Discover, Live; media is muted on these pages.
-- **Instagram**: home feed, Reels, Explore.
+- **Instagram** (lightly tested): home feed, Reels, Explore.
 
 ## Rules
 A rule says which pages it applies to and what to hide:

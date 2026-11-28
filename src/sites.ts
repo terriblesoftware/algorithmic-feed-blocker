@@ -6,9 +6,19 @@ import type { Rule, Site, Target } from "./types.ts";
 export const sites: Site[] = [
   { id: "youtube", name: "YouTube", hosts: ["youtube.com", "www.youtube.com", "m.youtube.com"] },
   { id: "reddit", name: "Reddit", hosts: ["reddit.com", "www.reddit.com"] },
-  { id: "x", name: "Twitter (X)", hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"] },
+  {
+    id: "x",
+    name: "Twitter (X)",
+    hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"],
+    note: "X hides its page structure behind random names, so these rules find things by their English headings. They may not work if X is set to another language."
+  },
   { id: "tiktok", name: "TikTok", hosts: ["*.tiktok.com"] },
-  { id: "instagram", name: "Instagram", hosts: ["*.instagram.com"] }
+  {
+    id: "instagram",
+    name: "Instagram",
+    hosts: ["*.instagram.com"],
+    note: "Instagram support hasn't been tested much and may hide too much or too little."
+  }
 ];
 
 // An element with a class token ending in `suffix` (generated names like "css-1x2y-DivNavTab").
@@ -230,7 +240,12 @@ export const rules: Rule[] = [
     paths: ["/following/**"],
     message: "Following blocked.",
     mute: true,
-    targets: [...tiktokFeed, tiktokNav("following")]
+    targets: [
+      ...tiktokFeed,
+      tiktokNav("following"),
+      // "Following accounts" in the sidebar.
+      { css: parentOf(classEnds("UlAccountList"), 2), paths: ["*"] }
+    ]
   },
   {
     id: "tiktok.explore",

@@ -7,6 +7,7 @@ export type Site = {
   id: SiteId;
   name: string;
   hosts: string[]; // exact host, or "*.example.com" for the domain and its subdomains
+  note?: string; // caveat shown with the site's settings
 };
 
 // One thing to block. Targets that only carry `css` (plus optional `andAfter`)

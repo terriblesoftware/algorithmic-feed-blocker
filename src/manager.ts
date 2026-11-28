@@ -128,6 +128,7 @@ const sitePage = (site: Site): Child[] => {
           h("button", { className: "secondary danger", textContent: "Delete site", onclick: () => deleteSite(site) })
         )
     ),
+    site.note && h("p", { className: "note" }, site.note),
     user &&
       state.granted[site.id] === false &&
       h(

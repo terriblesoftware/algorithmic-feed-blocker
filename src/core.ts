@@ -122,7 +122,8 @@ export const isSite = (v: unknown): v is Site => {
     isStr(s.name) &&
     Array.isArray(s.hosts) &&
     s.hosts.length > 0 &&
-    s.hosts.every((h) => typeof h === "string" && HOST.test(h))
+    s.hosts.every((h) => typeof h === "string" && HOST.test(h)) &&
+    isOptStr(s.note)
   );
 };
 
