@@ -3,9 +3,9 @@
 import type { Rule, Site, Target } from "./types.ts";
 
 export const sites: Site[] = [
-  { id: "x", name: "X", hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"] },
-  { id: "reddit", name: "Reddit", hosts: ["reddit.com", "www.reddit.com"] },
   { id: "youtube", name: "YouTube", hosts: ["youtube.com", "www.youtube.com", "m.youtube.com"] },
+  { id: "reddit", name: "Reddit", hosts: ["reddit.com", "www.reddit.com"] },
+  { id: "x", name: "Twitter (X)", hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"] },
   { id: "tiktok", name: "TikTok", hosts: ["*.tiktok.com"] },
   { id: "instagram", name: "Instagram", hosts: ["*.instagram.com"] }
 ];

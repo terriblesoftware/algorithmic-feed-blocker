@@ -126,7 +126,7 @@ const shortsOptions = (s: Settings) =>
   h(
     "div",
     { className: "nested" },
-    segmented("shortsMode", "When you open a Short", [["prompt", "Ask"], ["home", "Go home"], ["watch", "Play normally"]], s.shortsMode, (shortsMode) =>
+    segmented("shortsMode", "When you open a Short", [["prompt", "Ask each time"], ["home", "Go home"], ["watch", "Open in regular player"]], s.shortsMode, (shortsMode) =>
       update({ shortsMode })
     ),
     s.shortsMode === "prompt" && numberField("shortsPromptSec", "Ask for (seconds)", s.shortsPromptSec, 1, (shortsPromptSec) => update({ shortsPromptSec }))
