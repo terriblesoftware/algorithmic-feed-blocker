@@ -10,6 +10,9 @@ declare const browser: {
       addListener(cb: (changes: Record<string, unknown>, area: string) => void): void;
     };
   };
+  tabs: {
+    query(q: { active: boolean; currentWindow: boolean }): Promise<{ url?: string }[]>;
+  };
   runtime: {
     openOptionsPage(): Promise<void>;
   };

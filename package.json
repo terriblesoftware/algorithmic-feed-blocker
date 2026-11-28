@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && rm -rf dist && mkdir -p dist && cp static/* dist/ && esbuild src/content.ts src/page.ts src/popup.ts src/options.ts --bundle --format=iife --target=firefox128 --outdir=dist",
+    "build": "npm run typecheck && rm -rf dist && mkdir -p dist && cp static/* dist/ && esbuild src/content.ts src/page.ts src/panel.ts --bundle --format=iife --target=firefox128 --outdir=dist",
     "test": "node --test \"tests/*.test.ts\"",
     "test:css": "node tests/css-fixtures.ts",
     "lint": "npm run build && web-ext lint --source-dir dist",

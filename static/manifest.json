@@ -4,7 +4,8 @@
   "version": "0.3.0",
   "description": "Minimal blocker that hides algorithmic feeds (For You, recommended, timelines) on X/Twitter, Reddit, YouTube, TikTok, and Instagram.",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab"
   ],
   "browser_specific_settings": {
     "gecko": {
@@ -19,10 +20,10 @@
   },
   "action": {
     "default_title": "Algorithmic Feed Blocker",
-    "default_popup": "popup.html"
+    "default_popup": "settings.html"
   },
   "options_ui": {
-    "page": "options.html",
+    "page": "settings.html",
     "open_in_tab": true
   },
   "content_scripts": [
