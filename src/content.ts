@@ -39,7 +39,7 @@ const start = (site: Site) => {
   let path = "";
   let current: Plan;
 
-  const log = (...args: unknown[]) => settings.debug && console.debug("[afb]", ...args);
+  const log = (...args: unknown[]) => settings.debug && console.log("[afb]", ...args);
 
   // Effects that only change when the route or settings change.
   const apply = (p: Plan) => {
