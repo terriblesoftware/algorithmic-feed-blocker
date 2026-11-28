@@ -98,6 +98,14 @@ const start = (site: Site) => {
     sync(true);
   };
 
+  // Questions from the manager page ("how many elements does this selector match?").
+  browser.runtime.onMessage.addListener((message) => {
+    const m = message as { type?: string; selectors?: unknown };
+    if (m.type === "count" && Array.isArray(m.selectors))
+      return Promise.resolve(m.selectors.map((sel) => (typeof sel === "string" && sel ? queryAll(document, sel).length : 0)));
+    return undefined;
+  });
+
   sync(true); // built-in defaults right away, before the page paints
   void load().then(reload);
   watch(reload);
