@@ -1,0 +1,90 @@
+// Browser check for the selector translations. Node can't evaluate CSS, so this
+// writes dist/css-fixtures.html; open it in Firefox and it reports pass/fail.
+// Inside each fixture, data-expect="hide" must end up hidden and "show" visible.
+//   node tests/css-fixtures.ts && firefox dist/css-fixtures.html
+import { mkdirSync, writeFileSync } from "node:fs";
+import { plan } from "../src/core.ts";
+import { defaults } from "../src/settings.ts";
+import { rules, sites } from "../src/sites.ts";
+import type { SiteId } from "../src/types.ts";
+
+const fixtures: [SiteId, string, string][] = [
+  ["tiktok", "/", `
+    <div id="app">
+      <div class="css-1a-DivNavTab e1"><a data-expect="show">Following</a><a data-expect="hide">For You</a></div>
+      <div class="css-DivNavTabX"><a data-expect="show">x</a><a data-expect="show">y</a></div>
+      <div class="first css-9-DivLoadingContainer" data-expect="hide"></div>
+      <div data-e2e="video-card"><video data-expect="hide"></video></div>
+      <div data-e2e="nav-foryou" data-expect="hide"></div>
+    </div>
+    <div id="column-list-container" data-expect="hide"></div><div data-expect="hide">next</div><div data-expect="show">after</div>
+    <div id="main-content-homepage_follow"><div class="css-z-DivOneColSkeletonCard" data-expect="hide"></div><div data-expect="show"></div></div>`],
+  ["tiktok", "/discover", `
+    <div id="app"><div class="css-q-DivNewDiscoverContainer">
+      <div class="css-a-DivPlaceholder" data-expect="show"></div>
+      <div class="css-a-DivContainer" data-expect="show"></div>
+      <div class="css-a-DivVideoListContainer" data-expect="show"><p data-expect="hide">video</p></div>
+      <div class="matrix-smart-wrapper" data-expect="show"><p data-expect="hide">m</p></div>
+      <div data-e2e="load-more-bottom" data-expect="show"></div>
+      <div class="css-a-DivRecommended" data-expect="hide"></div>
+    </div></div>`],
+  ["tiktok", "/live", `
+    <div id="tiktok-live-main-container-id"><div class="bg-UIPageFlat1">
+      <div data-expect="show">one</div>
+      <div><div><button data-expect="show">b</button><span data-expect="hide">s</span></div><div data-expect="show">second</div></div>
+    </div></div>
+    <div data-expect="hide"><div><span data-e2e="live-side-nav-channel"></span></div></div>`],
+  ["x", "/", `
+    <div aria-label="Trending">
+      <section data-expect="show"><div data-expect="hide"><div><a aria-label="Subscribe to Premium"></a></div></div></section>
+      <div data-expect="show"><div data-expect="hide"><span aria-label="Broadcast: live"></span></div><div data-expect="show">ok</div></div>
+      <div data-expect="hide"><div data-testid="news_sidebar"></div></div>
+    </div>
+    <div data-expect="show"><div><a aria-label="Subscribe to Premium">outside Trending</a></div></div>
+    <div aria-label="Home timeline"><div data-expect="hide">tabs</div><div data-expect="show">compose</div></div>
+    <main role="main"><div data-testid="cellInnerDiv" data-expect="hide"></div></main>`],
+  ["reddit", "/", `
+    <div data-expect="hide"><a id="popular-posts"></a></div>
+    <div noun="games_drawer" data-expect="hide"></div><div data-expect="hide">after games</div><div data-expect="show">x</div>
+    <a href="/best/" data-expect="hide"></a><a href="https://www.reddit.com/top/?t=day" data-expect="hide"></a>
+    <a href="/r/rust" data-expect="show"></a><button aria-label="Sort by: Best" data-expect="hide"></button>`],
+  ["youtube", "/", `
+    <div data-expect="hide"><a class="pivot-bar-item-tab pivot-shorts"></a></div>
+    <ytd-two-column-browse-results-renderer page-subtype="home" data-expect="hide"></ytd-two-column-browse-results-renderer>
+    <ytd-two-column-browse-results-renderer page-subtype="subscriptions" data-expect="show"></ytd-two-column-browse-results-renderer>`],
+  ["instagram", "/", `
+    <main><div data-expect="show"><div data-expect="hide">feed</div><div data-expect="show">x</div></div><div data-expect="show"></div></main>`]
+];
+
+const site = (id: SiteId) => sites.find((s) => s.id === id)!;
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const frames = fixtures
+  .map(([id, path, html]) => {
+    const css = plan(rules, defaults, site(id), path).css;
+    return `<iframe title="${id} ${path}" srcdoc="${escape(`<style>${css}</style>${html}`)}"></iframe>`;
+  })
+  .join("\n");
+
+const page = `<!doctype html><meta charset="utf-8"><title>CSS fixtures</title>
+<body style="font: 15px monospace">${frames}<div id="out"></div>
+<script>
+onload = () => {
+  let pass = 0;
+  const failures = [];
+  for (const frame of document.querySelectorAll("iframe")) {
+    for (const el of frame.contentDocument.querySelectorAll("[data-expect]")) {
+      const hidden = el.getClientRects().length === 0;
+      if ((el.dataset.expect === "hide") === hidden) pass++;
+      else failures.push(frame.title + ": expected " + el.dataset.expect + ": " + el.outerHTML.slice(0, 100));
+    }
+    frame.hidden = true;
+  }
+  const out = document.getElementById("out");
+  out.innerHTML = "<h2>" + pass + " pass, " + failures.length + " fail</h2>";
+  for (const f of failures) out.append(Object.assign(document.createElement("p"), { textContent: f, style: "color: red" }));
+};
+</script>`;
+
+mkdirSync("dist", { recursive: true });
+writeFileSync("dist/css-fixtures.html", page);
+console.log("wrote dist/css-fixtures.html");
