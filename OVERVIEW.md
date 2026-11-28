@@ -5,15 +5,17 @@ Firefox MV3 extension. The design goal is that almost everything is **data** (ru
 and a thin **content script** that applies that description.
 
 ## Layout
-- `static/`: `manifest.json`, `popup.html`, `options.html`, `popup.css` (copied into `dist/`).
+- `static/`: `manifest.json`, `settings.html`, `settings.css` (copied into `dist/`).
 - `src/types.ts`: the data model (`Site`, `Rule`, `Target`, `Settings`, `Plan`).
 - `src/sites.ts`: built-in sites and rules. Small helpers (`classEnds`, `parentOf`) only build selector strings.
-- `src/core.ts`: pure logic: host/path matching, prefix disabling, `plan`, rule validation. Unit-tested.
+- `src/core.ts`: pure logic: host/path matching, `isEnabled` (toggles per id prefix, `defaultOff`), `plan`, rule validation. Unit-tested.
 - `src/settings.ts`: defaults, load/save/watch (`storage.local.get(defaults)` fills in defaults).
 - `src/content.ts`: content script (isolated world).
 - `src/page.ts`: page-world script (`world: "MAIN"`): media guard and navigation hook.
 - `src/shorts.ts`: YouTube Shorts redirect/prompt. `src/ui.ts`: notice and Shorts prompt.
-- `src/form.ts`, `src/popup.ts`, `src/options.ts`: settings UI, bound declaratively via `data-key` / `data-rule` attributes.
+- `src/panel.ts`: the settings UI, used as both toolbar popup and options page. Elm-style: one state,
+  `render()` rebuilds the DOM from it, `update()` saves and re-renders. One tab per site (opens on the current
+  site's tab), feature switches with nested options, custom rules per site, and a ⚙ tab for general settings.
 - `tests/core.test.ts`: unit tests (Node's built-in TS support). `tests/css-fixtures.ts`: browser fixture page for selector semantics.
 
 ## Runtime flow
@@ -34,5 +36,7 @@ and a thin **content script** that applies that description.
 
 ## Media guard
 `page.ts` runs in the page's JS world, so its patches are the ones the site calls. While `<html>` has
-`data-afb-mute`, it blocks `HTMLMediaElement.play()` (including detached elements), pauses `autoplay` via a
-capturing `play` listener, and suspends `AudioContext`s. Turning mute on pauses everything already tracked.
+`data-afb-mute`, it blocks `HTMLMediaElement.play()`, pauses `autoplay` via a capturing `play` listener,
+suspends `AudioContext`s, and sweeps every 250 ms to pause any media (in the DOM or detached but tracked via
+`src`/`load`) that started another way. It also runs in same-origin frames, so media created with an iframe's
+pristine prototypes obeys the top page's mute state.
