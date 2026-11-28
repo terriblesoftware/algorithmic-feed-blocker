@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isDisabled, isRule, matchPath, normalizePath, plan, siteFor } from "../src/core.ts";
+import { isEnabled, isRule, matchPath, normalizePath, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -40,22 +40,33 @@ test("path globs", () => {
   assert.ok(!matchPath("/*/status/*", "/jack/status"));
 });
 
-test("disabling is by id or dotted prefix", () => {
-  assert.ok(isDisabled("tiktok.following", ["tiktok.following"]));
-  assert.ok(isDisabled("tiktok.following", ["tiktok"]));
-  assert.ok(!isDisabled("tiktok.following", ["tik"]));
-  assert.ok(!isDisabled("tiktok.foryou", ["tiktok.following"]));
+test("toggles: rule default, explicit choice, and site switch", () => {
+  const following = { id: "tiktok.following" };
+  const subs = { id: "youtube.subscriptions", defaultOff: true };
+  assert.ok(isEnabled(following, {}));
+  assert.ok(!isEnabled(following, { "tiktok.following": false }));
+  assert.ok(!isEnabled(following, { tiktok: false }));
+  assert.ok(isEnabled(following, { tik: false }));
+  assert.ok(!isEnabled(subs, {}));
+  assert.ok(isEnabled(subs, { "youtube.subscriptions": true }));
+  assert.ok(!isEnabled(subs, { "youtube.subscriptions": true, youtube: false }));
 });
 
 test("built-in routes activate the expected rules", () => {
-  assert.deepEqual(ids("x.com", "/home"), ["x.premium", "x.sidebar", "x.home"]);
-  assert.deepEqual(ids("x.com", "/jack/status/20"), ["x.premium", "x.sidebar", "x.replies"]);
-  assert.deepEqual(ids("x.com", "/explore/tabs/for-you"), ["x.premium", "x.sidebar", "x.explore"]);
-  assert.deepEqual(ids("www.reddit.com", "/r/all/top"), ["reddit.nav", "reddit.front"]);
+  assert.deepEqual(ids("x.com", "/home"), ["x.home", "x.sidebar", "x.premium"]);
+  assert.deepEqual(ids("x.com", "/jack/status/20"), ["x.replies", "x.sidebar", "x.premium"]);
+  assert.deepEqual(ids("x.com", "/explore/tabs/for-you"), ["x.explore", "x.sidebar", "x.premium"]);
+  assert.deepEqual(ids("www.reddit.com", "/r/all/top"), ["reddit.front", "reddit.sidebar", "reddit.nav"]);
   assert.deepEqual(ids("www.reddit.com", "/r/rust"), ["reddit.nav"]);
-  assert.deepEqual(ids("www.youtube.com", "/"), ["youtube.shorts", "youtube.home"]);
-  assert.deepEqual(ids("m.youtube.com", "/watch"), ["youtube.shorts", "youtube.related"]);
+  assert.deepEqual(ids("www.youtube.com", "/"), ["youtube.home", "youtube.shorts"]);
+  assert.deepEqual(ids("www.youtube.com", "/feed/subscriptions"), ["youtube.shorts"]);
+  assert.deepEqual(ids("www.youtube.com", "/feed/subscriptions", { ...defaults, toggles: { "youtube.subscriptions": true } }), [
+    "youtube.subscriptions",
+    "youtube.shorts"
+  ]);
+  assert.deepEqual(ids("m.youtube.com", "/watch"), ["youtube.related", "youtube.endscreen", "youtube.shorts"]);
   assert.deepEqual(ids("www.tiktok.com", "/"), ["tiktok.foryou"]);
+  assert.deepEqual(ids("www.tiktok.com", "/foryou"), ["tiktok.foryou"]);
   assert.deepEqual(ids("www.tiktok.com", "/following"), ["tiktok.following"]);
   assert.deepEqual(ids("www.tiktok.com", "/@someone"), []);
   assert.deepEqual(ids("www.instagram.com", "/reels/abc"), ["instagram.reels"]);
@@ -68,13 +79,13 @@ test("plan reflects toggles, mute, messages and shorts", () => {
   assert.equal(on.message, "Following blocked.");
   assert.ok(on.css.includes("#column-list-container"));
 
-  const off = plan(rules, { ...defaults, disabled: ["tiktok.following"] }, tiktok, "/following");
+  const off = plan(rules, { ...defaults, toggles: { "tiktok.following": false } }, tiktok, "/following");
   assert.deepEqual(off.ids, []);
   assert.equal(off.mute, false);
   assert.equal(off.css, "");
 
   assert.equal(plan(rules, defaults, site("youtube.com"), "/shorts/abc").shorts, true);
-  assert.equal(plan(rules, { ...defaults, disabled: ["youtube"] }, site("youtube.com"), "/shorts/abc").shorts, false);
+  assert.equal(plan(rules, { ...defaults, toggles: { youtube: false } }, site("youtube.com"), "/shorts/abc").shorts, false);
 });
 
 test("targets split into stylesheet, shadow styles and JS", () => {

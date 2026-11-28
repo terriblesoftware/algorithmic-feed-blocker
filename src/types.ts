@@ -23,20 +23,22 @@ export type Target = {
 
 export type Rule = {
   id: string; // dotted and hierarchical: disabling "tiktok" disables "tiktok.foryou"
-  label?: string;
+  label?: string; // short name shown in the settings UI
+  hint?: string; // one-line explanation shown under the label
   site: SiteId;
   paths: string[]; // "/a" exact, "/a/*" one segment per "*", "/a/**" subtree, "*" anything
   targets: Target[];
   mute?: boolean; // block media playback in the page while active
   message?: string; // in-page notice text
   special?: "shorts"; // YouTube Shorts redirect/prompt behaviour
+  defaultOff?: boolean; // opt-in rule
 };
 
 export type Theme = "system" | "light" | "dark";
 export type ShortsMode = "prompt" | "home" | "watch";
 
 export type Settings = {
-  disabled: string[]; // rule ids or id prefixes
+  toggles: Record<string, boolean>; // explicit on/off per rule id or id prefix (site)
   custom: Rule[];
   showNotice: boolean;
   noticeSec: number; // 0 = keep visible

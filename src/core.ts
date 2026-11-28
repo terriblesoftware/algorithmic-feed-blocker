@@ -26,8 +26,13 @@ export const matchPath = (glob: string, path: string): boolean => {
   return g.length === p.length && g.every((seg, i) => seg === "*" || seg === p[i]);
 };
 
-export const isDisabled = (id: string, disabled: string[]): boolean =>
-  disabled.some((d) => id === d || id.startsWith(`${d}.`));
+// "youtube.shorts" -> ["youtube", "youtube.shorts"]
+const prefixes = (id: string): string[] => id.split(".").map((_, i, parts) => parts.slice(0, i + 1).join("."));
+
+// A rule runs when it and every prefix of its id (e.g. its site) are switched on.
+// Without an explicit toggle, prefixes default to on and the rule to `!defaultOff`.
+export const isEnabled = (rule: Pick<Rule, "id" | "defaultOff">, toggles: Record<string, boolean>): boolean =>
+  prefixes(rule.id).every((p) => toggles[p] ?? (p === rule.id ? !rule.defaultOff : true));
 
 export const needsJs = (t: Target): boolean => !!(t.text || t.notText || t.action === "remove");
 
@@ -41,7 +46,7 @@ export const baseCss = [hide(`[${HIDDEN_ATTR}]`), hide(`[${HIDDEN_ATTR}="after"]
 
 export const plan = (rules: Rule[], settings: Settings, site: Site, path: string): Plan => {
   const active = rules.filter(
-    (r) => r.site === site.id && !isDisabled(r.id, settings.disabled) && r.paths.some((g) => matchPath(g, path))
+    (r) => r.site === site.id && isEnabled(r, settings.toggles) && r.paths.some((g) => matchPath(g, path))
   );
   const targets = active.flatMap((r) => r.targets);
   const pure = targets.filter((t) => !needsJs(t));
@@ -84,6 +89,8 @@ export const isRule = (v: unknown, sites: Site[]): v is Rule => {
   return (
     isStr(r.id) &&
     isOptStr(r.label) &&
+    isOptStr(r.hint) &&
+    (r.defaultOff === undefined || typeof r.defaultOff === "boolean") &&
     sites.some((s) => s.id === r.site) &&
     Array.isArray(r.paths) &&
     r.paths.length > 0 &&

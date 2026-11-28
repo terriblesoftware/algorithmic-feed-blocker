@@ -3,7 +3,7 @@
 import type { Rule, Site, Target } from "./types.ts";
 
 export const sites: Site[] = [
-  { id: "x", name: "X / Twitter", hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"] },
+  { id: "x", name: "X", hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"] },
   { id: "reddit", name: "Reddit", hosts: ["reddit.com", "www.reddit.com"] },
   { id: "youtube", name: "YouTube", hosts: ["youtube.com", "www.youtube.com", "m.youtube.com"] },
   { id: "tiktok", name: "TikTok", hosts: ["*.tiktok.com"] },
@@ -22,67 +22,24 @@ const xTrending = (inner: string) => `[aria-label="Trending"] ${inner}`;
 
 const tiktokFeed: Target[] = css(
   "#column-list-container, #column-list-container + *",
+  `:is([data-e2e="recommend-list-item-container"], [data-e2e="feed-video"], [data-e2e="video-card"])`,
   `#main-content-homepage_follow :is(${classEnds("DivOneColSkeletonCard")}, ${classEnds("ActionItemPlaceHolder")})`,
-  `#app [data-e2e="video-card"] > *`,
   `#app ${classEnds("NavTab")} > :nth-child(2)`,
   `#app ${classEnds("DivLoadingContainer")}`,
   `#app ${classEnds("DivOpenTikTokButtonWrapper")}`,
   `#app [data-e2e="nav-foryou"]`
 );
 
+const redditFront = ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**", "/r/popular/**"];
+
 const discover = `#app ${classEnds("DivNewDiscoverContainer")}`;
 
 export const rules: Rule[] = [
   // X / Twitter
   {
-    id: "x.premium",
-    label: "Premium upsells",
-    site: "x",
-    paths: ["*"],
-    targets: css(
-      `:is([aria-label="Premium"], [data-testid="premium-signup-tab"])`,
-      parentOf(xTrending(`[aria-label="Subscribe to Premium"]`), 2)
-    )
-  },
-  {
-    id: "x.sidebar",
-    label: "Sidebar: news, trending, who to follow, broadcasts",
-    site: "x",
-    paths: ["*"],
-    targets: css(
-      parentOf(xTrending(`[data-testid="news_sidebar"]`)),
-      parentOf(xTrending(`[aria-label="Timeline: Trending now"]`), 2),
-      parentOf(xTrending(`[aria-label="Who to follow"]`), 2),
-      xTrending(`> * > :has([aria-label^="Broadcast"])`)
-    )
-  },
-  {
-    id: "x.explore",
-    label: "Explore",
-    site: "x",
-    paths: ["/explore/**"],
-    targets: css(
-      parentOf(`[aria-label="Timeline: Explore"]`, 2),
-      `[aria-label="Home timeline"] nav`,
-      `[aria-label="Loading timeline"]`
-    )
-  },
-  {
-    id: "x.replies",
-    label: "\"Discover more\" under posts",
-    site: "x",
-    paths: ["/*/status/*"],
-    targets: [
-      {
-        css: `[aria-label="Timeline: Conversation"] > :first-child > :has(span):not(:has(article))`,
-        notText: "Probable spam",
-        andAfter: true
-      }
-    ]
-  },
-  {
     id: "x.home",
-    label: "Home timeline (For You / Following)",
+    label: "Home timeline",
+    hint: "For You and Following feeds",
     site: "x",
     paths: ["/", "/home"],
     message: "For You blocked.",
@@ -94,24 +51,63 @@ export const rules: Rule[] = [
       `[aria-label="Home timeline"] > :first-child`
     )
   },
-
-  // Reddit
   {
-    id: "reddit.nav",
-    label: "Navigation: games, Home/Popular/All",
-    site: "reddit",
-    paths: ["*"],
+    id: "x.explore",
+    label: "Explore",
+    hint: "Trending and topic feeds",
+    site: "x",
+    paths: ["/explore/**"],
+    targets: css(
+      parentOf(`[aria-label="Timeline: Explore"]`, 2),
+      `[aria-label="Home timeline"] nav`,
+      `[aria-label="Loading timeline"]`
+    )
+  },
+  {
+    id: "x.replies",
+    label: "Discover more",
+    hint: "Recommended posts under replies",
+    site: "x",
+    paths: ["/*/status/*"],
     targets: [
-      { css: `[noun="games_drawer"], [noun="games_drawer"] + *` },
-      { css: parentOf("#popular-posts, #all-posts, #home-posts") },
-      { css: parentOf("#popular-posts, #all-posts"), shadow: "left-nav-top-section" }
+      {
+        css: `[aria-label="Timeline: Conversation"] > :first-child > :has(span):not(:has(article))`,
+        notText: "Probable spam",
+        andAfter: true
+      }
     ]
   },
   {
+    id: "x.sidebar",
+    label: "Sidebar",
+    hint: "Trends, news, who to follow, broadcasts",
+    site: "x",
+    paths: ["*"],
+    targets: css(
+      parentOf(xTrending(`[data-testid="news_sidebar"]`)),
+      parentOf(xTrending(`[aria-label="Timeline: Trending now"]`), 2),
+      parentOf(xTrending(`[aria-label="Who to follow"]`), 2),
+      xTrending(`> * > :has([aria-label^="Broadcast"])`)
+    )
+  },
+  {
+    id: "x.premium",
+    label: "Premium upsells",
+    hint: "Subscribe prompts in the menu and sidebar",
+    site: "x",
+    paths: ["*"],
+    targets: css(
+      `:is([aria-label="Premium"], [data-testid="premium-signup-tab"])`,
+      parentOf(xTrending(`[aria-label="Subscribe to Premium"]`), 2)
+    )
+  },
+  // Reddit
+  {
     id: "reddit.front",
-    label: "Front page feeds and sorting",
+    label: "Front page feeds",
+    hint: "Home, Popular and All, with sorting",
     site: "reddit",
-    paths: ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**", "/r/popular/**"],
+    paths: redditFront,
     message: "Front page blocked.",
     targets: css(
       `:is(nav, button)[aria-label*="Sort"]`,
@@ -121,42 +117,85 @@ export const rules: Rule[] = [
       `:is(#main-content, shreddit-feed, faceplate-batch, [data-testid="post-container"])`
     )
   },
-
+  {
+    id: "reddit.sidebar",
+    label: "Front page sidebar",
+    hint: "Popular communities and recent posts",
+    site: "reddit",
+    paths: redditFront,
+    targets: css("#right-sidebar-container")
+  },
+  {
+    id: "reddit.nav",
+    label: "Feed shortcuts",
+    hint: "Home, Popular, All and games in the menu",
+    site: "reddit",
+    paths: ["*"],
+    targets: [
+      { css: `[noun="games_drawer"], [noun="games_drawer"] + *` },
+      { css: parentOf("#popular-posts, #all-posts, #home-posts") },
+      { css: parentOf("#popular-posts, #all-posts"), shadow: "left-nav-top-section" }
+    ]
+  },
   // YouTube
   {
-    id: "youtube.shorts",
-    label: "Shorts redirect",
+    id: "youtube.home",
+    label: "Home feed",
+    hint: "Recommended videos on the start page",
     site: "youtube",
-    paths: ["*"],
-    special: "shorts",
-    targets: []
+    paths: ["/"],
+    message: "Recommendations blocked.",
+    targets: css(
+      `:is(#home-page-skeleton, ytd-two-column-browse-results-renderer[page-subtype="home"])`,
+      parentOf(`[tab-identifier="FEwhat_to_watch"]`)
+    )
+  },
+  {
+    id: "youtube.subscriptions",
+    label: "Subscriptions feed",
+    hint: "New videos from channels you follow",
+    site: "youtube",
+    paths: ["/feed/subscriptions"],
+    message: "Subscriptions blocked.",
+    defaultOff: true,
+    targets: css(`:is(ytd-browse, ytd-two-column-browse-results-renderer, ytm-browse)[page-subtype="subscriptions"]`)
   },
   {
     id: "youtube.related",
-    label: "Related videos on watch pages",
+    label: "Related videos",
+    hint: "The up-next list beside or below a video",
     site: "youtube",
     paths: ["/watch/**"],
     targets: css(`:is(#related, #related-skeleton, .related-items-container, [section-identifier="related-items"])`)
   },
   {
-    id: "youtube.home",
-    label: "Home recommendations",
+    id: "youtube.endscreen",
+    label: "End screens",
+    hint: "Video suggestions shown when a video ends",
     site: "youtube",
-    paths: ["/", "/feed/**"],
-    message: "Recommendations blocked.",
+    paths: ["/watch/**"],
+    targets: css(`:is(.ytp-endscreen-content, .ytp-ce-element)`)
+  },
+  {
+    id: "youtube.shorts",
+    label: "Shorts",
+    hint: "Shorts shelves, tabs and player",
+    site: "youtube",
+    paths: ["*"],
+    special: "shorts",
     targets: css(
-      parentOf(`.pivot-shorts, [tab-identifier="FEwhat_to_watch"]`),
-      `:is(#home-page-skeleton, [aria-label="Shorts"], [title="Shorts"])`,
-      `ytd-two-column-browse-results-renderer[page-subtype="home"]`
+      parentOf(".pivot-shorts"),
+      `:is([aria-label="Shorts"], [title="Shorts"], yt-tab-shape[tab-title="Shorts"])`,
+      `:is(ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts])`,
+      `:is(grid-shelf-view-model, ytd-rich-section-renderer, ytd-video-renderer, ytd-rich-item-renderer):has(a[href^="/shorts/"])`
     )
   },
-
   // TikTok
   {
     id: "tiktok.foryou",
     label: "For You feed",
     site: "tiktok",
-    paths: ["/"],
+    paths: ["/", "/foryou/**"],
     message: "For You blocked.",
     mute: true,
     targets: tiktokFeed
@@ -173,6 +212,7 @@ export const rules: Rule[] = [
   {
     id: "tiktok.explore",
     label: "Explore",
+    hint: "Video grid by topic",
     site: "tiktok",
     paths: ["/explore/**"],
     message: "Explore blocked.",
@@ -197,7 +237,8 @@ export const rules: Rule[] = [
   },
   {
     id: "tiktok.live",
-    label: "Live",
+    label: "LIVE",
+    hint: "Live streams and their recommendations",
     site: "tiktok",
     paths: ["/live/**"],
     message: "Live blocked.",
@@ -208,11 +249,11 @@ export const rules: Rule[] = [
       parentOf(`[data-e2e="LivePage-GetCoin"]`)
     )
   },
-
   // Instagram
   {
     id: "instagram.feed",
     label: "Home feed",
+    hint: "Posts on the start page",
     site: "instagram",
     paths: ["/"],
     message: "Feed blocked.",
@@ -229,6 +270,7 @@ export const rules: Rule[] = [
   {
     id: "instagram.explore",
     label: "Explore",
+    hint: "Recommended posts grid",
     site: "instagram",
     paths: ["/explore/**"],
     message: "Explore blocked.",

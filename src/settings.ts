@@ -4,7 +4,7 @@ import { rules, sites } from "./sites.ts";
 import type { Rule, Settings } from "./types.ts";
 
 export const defaults: Settings = {
-  disabled: [],
+  toggles: {},
   custom: [],
   showNotice: false,
   noticeSec: 5,

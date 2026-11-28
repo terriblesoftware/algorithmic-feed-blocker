@@ -48,6 +48,11 @@ const fixtures: [SiteId, string, string][] = [
     <div noun="games_drawer" data-expect="hide"></div><div data-expect="hide">after games</div><div data-expect="show">x</div>
     <a href="/best/" data-expect="hide"></a><a href="https://www.reddit.com/top/?t=day" data-expect="hide"></a>
     <a href="/r/rust" data-expect="show"></a><button aria-label="Sort by: Best" data-expect="hide"></button>`],
+  ["youtube", "/results", `
+    <grid-shelf-view-model data-expect="hide"><a href="/shorts/abc">short</a></grid-shelf-view-model>
+    <ytd-video-renderer data-expect="hide"><a href="/shorts/abc">short</a></ytd-video-renderer>
+    <ytd-video-renderer data-expect="show"><a href="/watch?v=abc">video</a></ytd-video-renderer>
+    <yt-tab-shape tab-title="Shorts" data-expect="hide"></yt-tab-shape><yt-tab-shape tab-title="Videos" data-expect="show"></yt-tab-shape>`],
   ["youtube", "/", `
     <div data-expect="hide"><a class="pivot-bar-item-tab pivot-shorts"></a></div>
     <ytd-two-column-browse-results-renderer page-subtype="home" data-expect="hide"></ytd-two-column-browse-results-renderer>
