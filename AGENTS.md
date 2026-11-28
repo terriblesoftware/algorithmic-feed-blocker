@@ -4,21 +4,19 @@ This repository is intentionally AI-assisted ("vibe coded") and is expected to b
 
 Primary goals:
 - Block algorithmic/recommended feeds on supported sites with minimal overhead.
-- Avoid network calls and keep selectors/scoping tight to reduce breakage.
-- Keep `algoblock-content.js` as a generated artifact; source of truth is `src/`.
+- No network calls; keep selectors tight to reduce breakage.
+- Keep it simple: rules are data, logic is pure where possible, effects live in `content.ts`/`page.ts`.
 
 Entry points:
-- `OVERVIEW.md` is the quickest onboarding guide for agents.
-- `ROADMAP.md` tracks near-term and medium-term work.
+- `OVERVIEW.md`: architecture. `ROADMAP.md`: planned work. `src/sites.ts`: all built-in rules.
 
 Working rules:
-- Do not hand-edit `algoblock-content.js`; run `npm run build` to regenerate it.
-- Keep TypeScript strictness intact (see `tsconfig.json`).
-- Prefer small, well-scoped changes and document selector updates clearly.
+- Built output goes to `dist/` (generated, not committed); run `npm run build`.
+- Keep TypeScript strict (see `tsconfig.json`); only erasable TS syntax (tests run on Node's type stripping).
+- Changing or adding selectors: prefer plain CSS targets; use `text`/`shadow`/`remove` only when CSS can't.
+  Add a fixture to `tests/css-fixtures.ts` for any non-trivial selector translation.
 - Prefer `nix develop` for tooling; avoid committing `package-lock.json`.
 
 Git habits:
-- Keep commits small and single-purpose (one fix/feature per commit when possible).
-- Use clear, imperative commit messages (e.g., `feat: add selector rules engine`, `fix: stop media on TikTok`).
-- Avoid committing build artifacts; regenerate `algoblock-content.js` locally when needed.
-- Use pull requests for larger refactors or when multiple agents are involved; direct commits are fine for small changes.
+- Small, single-purpose commits with imperative messages (e.g. `fix: hide TikTok live sidebar`).
+- Pull requests for larger refactors or when multiple agents are involved; direct commits are fine for small changes.
