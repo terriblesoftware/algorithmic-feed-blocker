@@ -1,153 +1,111 @@
-import { css } from "./style";
-import { injectStyle, appendToRoot } from "./dom";
-import { loadSettings, wireSettings, settingsState, Theme } from "./settings";
-import { setDebugTraceEnabled } from "./debug";
-import { applySites, allSiteFlags, matchSites } from "./siteRuntime";
+// Content script: turns the pure `plan` into effects on the page.
+// Most blocking is a stylesheet in place before first paint; the MutationObserver
+// only detects navigation and runs the few targets that need JS.
+import { HIDDEN_ATTR, baseCss, normalizePath, plan as makePlan, siteFor } from "./core.ts";
+import { allRules, defaults, load, watch } from "./settings.ts";
+import { shorts } from "./shorts.ts";
+import { sites } from "./sites.ts";
+import { notice, resetNotice, uiCss } from "./ui.ts";
+import type { Plan, Settings, Site, Target } from "./types.ts";
 
-const host = location.hostname || "";
-const activeSites = matchSites(host);
+const MUTE_ATTR = "data-afb-mute"; // read by page.ts
 
-const notice = document.createElement("div");
-notice.id = "algoblock-notice";
-notice.className = "algoblock-hidden";
-let lastNotice = "";
-let suppressed = "";
-let hideTimer: number | null = null;
-let scheduled = false;
-let settingsReady: Promise<void> | null = null;
-let mediaListener: MediaQueryList | null = null;
-
-injectStyle("algoblock-style", css);
-
-const loadSettingsOnce = () => {
-  if (settingsState.loaded) return Promise.resolve();
-  if (!settingsReady) {
-    settingsReady = loadSettings()
-      .then(() => {
-        applyTheme(settingsState.settings.ui.theme);
-      })
-      .catch(() => {})
-      .finally(() => {
-        settingsReady = null;
-      });
+const queryAll = (scope: ParentNode, selector: string): Element[] => {
+  try {
+    return [...scope.querySelectorAll(selector)];
+  } catch {
+    return []; // invalid (custom) selector
   }
-  return settingsReady;
 };
 
-function ensureNotice() {
-  appendToRoot(notice);
-}
+// Firefox lets content scripts see closed shadow roots too.
+const shadowOf = (el: Element): ShadowRoot | null =>
+  (el as Element & { openOrClosedShadowRoot?: ShadowRoot | null }).openOrClosedShadowRoot ?? el.shadowRoot;
 
-function setNotice(text: string) {
-  const message = text || "";
-  const s = settingsState.settings.ui;
-  if (!s.showNotice || !message) {
-    if (hideTimer) clearTimeout(hideTimer);
-    notice.classList.add("algoblock-hidden");
-    notice.textContent = "";
-    lastNotice = "";
-    suppressed = "";
-    return;
-  }
-  if (message !== lastNotice) suppressed = "";
-  if (suppressed === message && notice.classList.contains("algoblock-hidden")) return;
-  if (message === lastNotice && !notice.classList.contains("algoblock-hidden")) return;
-  lastNotice = message;
-  if (hideTimer) clearTimeout(hideTimer);
-  ensureNotice();
-  notice.textContent = message;
-  notice.classList.remove("algoblock-hidden");
-  if (s.noticeDurationSec > 0) {
-    const fadePadMs = 500;
-    hideTimer = window.setTimeout(() => {
-      notice.classList.add("algoblock-hidden");
-      suppressed = lastNotice;
-      lastNotice = "";
-    }, s.noticeDurationSec * 1000 + fadePadMs);
-  }
-}
+const shadowRoots = (host: string): ShadowRoot[] =>
+  queryAll(document, host).flatMap((el) => shadowOf(el) ?? []);
 
-function applyTheme(theme: Theme) {
-  const root = document.documentElement || document.body || document.head;
-  if (!root) return;
-  let resolved: Theme = theme || "system";
-  if (resolved === "system") {
-    const mq = mediaListener ?? window.matchMedia("(prefers-color-scheme: dark)");
-    if (!mediaListener) {
-      mediaListener = mq;
-      mediaListener.addEventListener("change", () => applyTheme(settingsState.settings.ui.theme));
+const textOk = (el: Element, t: Target): boolean => {
+  const text = el.textContent ?? "";
+  return (!t.text || text.includes(t.text)) && (!t.notText || !text.includes(t.notText));
+};
+
+const start = (site: Site) => {
+  const root = document.documentElement;
+  const style = document.createElement("style");
+  const shadowStyles = new Map<ShadowRoot, HTMLStyleElement>();
+  let settings: Settings = defaults;
+  let loaded = false;
+  let path = "";
+  let current: Plan;
+
+  const log = (...args: unknown[]) => settings.debug && console.debug("[afb]", ...args);
+
+  // Effects that only change when the route or settings change.
+  const apply = (p: Plan) => {
+    const css = [uiCss, baseCss, p.css].join("\n");
+    if (style.textContent !== css) style.textContent = css;
+    root.toggleAttribute(MUTE_ATTR, p.mute);
+    for (const el of document.querySelectorAll(`[${HIDDEN_ATTR}]`)) el.removeAttribute(HIDDEN_ATTR);
+    for (const [shadow, s] of shadowStyles) {
+      if (shadow.host.isConnected) s.textContent = "";
+      else shadowStyles.delete(shadow);
     }
-    resolved = mq.matches ? "dark" : "light";
-  }
-  root.setAttribute("data-algoblock-theme", resolved);
-}
-
-function clearFlags() {
-  const root = document.documentElement || document.body || document.head;
-  if (!root) return;
-  allSiteFlags.forEach((a) => root.removeAttribute(a));
-  setNotice("");
-}
-
-function update() {
-  if (!settingsState.loaded) {
-    loadSettingsOnce().then(() => scheduleUpdate());
-    return;
-  }
-  if (!activeSites.length) {
-    clearFlags();
-    return;
-  }
-  setDebugTraceEnabled(!!settingsState.settings.ui.debugTrace);
-  const message = applySites(activeSites, host, settingsState.settings);
-  applyTheme(settingsState.settings.ui.theme);
-
-  if (message && suppressed === message) return;
-  setNotice(message);
-}
-
-function scheduleUpdate() {
-  if (scheduled) return;
-  scheduled = true;
-  requestAnimationFrame(() => {
-    scheduled = false;
-    update();
-  });
-}
-
-function init() {
-  loadSettingsOnce().then(() => {
-    update();
-    window.setInterval(update, 1200);
-    const quickInterval = window.setInterval(update, 200);
-    window.setTimeout(() => {
-      clearInterval(quickInterval);
-    }, 5000);
-    const observer = new MutationObserver(() => scheduleUpdate());
-    const root = document.documentElement || document.body || document.head;
-    if (root) observer.observe(root, { childList: true, subtree: true });
-  });
-
-  wireSettings(() => {
-    applyTheme(settingsState.settings.ui.theme);
-    setDebugTraceEnabled(!!settingsState.settings.ui.debugTrace);
-    update();
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") update();
-  });
-
-  const preNavUpdate = () => {
-    update();
+    notice(settings.showNotice ? p.message : "", settings.noticeSec, settings.theme);
+    if (loaded && p.shorts) shorts(path, settings);
+    log(path, p.ids);
   };
 
-  ["pageshow", "popstate", "hashchange", "DOMContentLoaded"].forEach((evt) =>
-    window.addEventListener(evt, preNavUpdate)
-  );
+  // Effects that must follow the DOM: shadow-root styles and JS targets.
+  const follow = (p: Plan) => {
+    for (const { host, css } of p.shadow) {
+      for (const shadow of shadowRoots(host)) {
+        let s = shadowStyles.get(shadow);
+        if (!s) shadowStyles.set(shadow, (s = document.createElement("style")));
+        if (!s.isConnected) shadow.append(s);
+        if (s.textContent !== css) s.textContent = css;
+      }
+    }
+    let hits = 0;
+    for (const t of p.js) {
+      for (const scope of t.shadow ? shadowRoots(t.shadow) : [document]) {
+        for (const el of queryAll(scope, t.css)) {
+          if (el.hasAttribute(HIDDEN_ATTR) || !textOk(el, t)) continue;
+          hits += 1;
+          if (t.action === "remove") el.remove();
+          else el.setAttribute(HIDDEN_ATTR, t.andAfter ? "after" : "");
+        }
+      }
+    }
+    if (hits) log("js targets hit", hits);
+  };
 
-  document.addEventListener("readystatechange", preNavUpdate);
+  const sync = (force = false) => {
+    const next = normalizePath(location.pathname);
+    if (force || next !== path) {
+      path = next;
+      current = makePlan(allRules(settings), settings, site, path);
+      apply(current);
+    }
+    if (!style.isConnected) root.append(style);
+    follow(current);
+  };
 
-}
+  const reload = (s: Settings) => {
+    settings = s;
+    loaded = true;
+    resetNotice();
+    sync(true);
+  };
 
-init();
+  sync(true); // built-in defaults right away, before the page paints
+  void load().then(reload);
+  watch(reload);
+  new MutationObserver(() => sync()).observe(root, { childList: true, subtree: true });
+  for (const event of ["afb:navigate", "popstate", "DOMContentLoaded", "load"]) {
+    window.addEventListener(event, () => sync());
+  }
+};
+
+const site = siteFor(sites, location.hostname);
+if (site) start(site);
