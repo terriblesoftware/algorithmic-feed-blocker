@@ -45,10 +45,10 @@ const targetCss = (t: Target): string =>
 export const baseCss = [hide(`[${HIDDEN_ATTR}]`), hide(`[${HIDDEN_ATTR}="after"] ~ *`)].join("\n");
 
 export const plan = (rules: Rule[], settings: Settings, site: Site, path: string): Plan => {
-  const active = rules.filter(
-    (r) => r.site === site.id && isEnabled(r, settings.toggles) && r.paths.some((g) => matchPath(g, path))
-  );
-  const targets = active.flatMap((r) => r.targets);
+  const onPath = (paths: string[]) => paths.some((g) => matchPath(g, path));
+  const enabled = rules.filter((r) => r.site === site.id && isEnabled(r, settings.toggles));
+  const active = enabled.filter((r) => onPath(r.paths));
+  const targets = enabled.flatMap((r) => r.targets.filter((t) => onPath(t.paths ?? r.paths)));
   const pure = targets.filter((t) => !needsJs(t));
 
   const shadowHosts = [...new Set(pure.flatMap((t) => (t.shadow ? [t.shadow] : [])))];
@@ -66,9 +66,11 @@ export const plan = (rules: Rule[], settings: Settings, site: Site, path: string
   };
 };
 
-// Validation for rules coming from storage or the options page.
+// Validation for data coming from storage, import or the editor.
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const isOptStr = (v: unknown) => v === undefined || typeof v === "string";
+const isOptBool = (v: unknown) => v === undefined || typeof v === "boolean";
+const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(isStr);
 
 export const isTarget = (v: unknown): v is Target => {
   if (!v || typeof v !== "object") return false;
@@ -78,27 +80,64 @@ export const isTarget = (v: unknown): v is Target => {
     isOptStr(t.text) &&
     isOptStr(t.notText) &&
     isOptStr(t.shadow) &&
-    (t.andAfter === undefined || typeof t.andAfter === "boolean") &&
-    (t.action === undefined || t.action === "hide" || t.action === "remove")
+    isOptBool(t.andAfter) &&
+    (t.action === undefined || t.action === "hide" || t.action === "remove") &&
+    (t.paths === undefined || isPaths(t.paths))
   );
 };
 
-export const isRule = (v: unknown, sites: Site[]): v is Rule => {
+// `special` behaviours only come from built-in rules, never from stored data.
+export const isRule = (v: unknown, siteIds: string[]): v is Rule => {
   if (!v || typeof v !== "object") return false;
   const r = v as Record<string, unknown>;
   return (
     isStr(r.id) &&
     isOptStr(r.label) &&
     isOptStr(r.hint) &&
-    (r.defaultOff === undefined || typeof r.defaultOff === "boolean") &&
-    sites.some((s) => s.id === r.site) &&
-    Array.isArray(r.paths) &&
-    r.paths.length > 0 &&
-    r.paths.every(isStr) &&
+    isOptBool(r.defaultOff) &&
+    siteIds.includes(r.site as string) &&
+    isPaths(r.paths) &&
     Array.isArray(r.targets) &&
     r.targets.every(isTarget) &&
-    (r.mute === undefined || typeof r.mute === "boolean") &&
+    isOptBool(r.mute) &&
     isOptStr(r.message) &&
     r.special === undefined
   );
+};
+
+const HOST = /^(\*\.)?([a-z0-9-]+\.)+[a-z0-9-]+$/;
+
+export const isSite = (v: unknown): v is Site => {
+  if (!v || typeof v !== "object") return false;
+  const s = v as Record<string, unknown>;
+  return (
+    typeof s.id === "string" &&
+    /^[a-z0-9-]+$/.test(s.id) &&
+    isStr(s.name) &&
+    Array.isArray(s.hosts) &&
+    s.hosts.length > 0 &&
+    s.hosts.every((h) => typeof h === "string" && HOST.test(h))
+  );
+};
+
+// Firefox match patterns for a site's hosts ("*.a.com" also matches "a.com").
+export const matchPatterns = (hosts: string[]): string[] => hosts.map((h) => `*://${h}/*`);
+
+const list = <T>(v: unknown, ok: (x: unknown) => x is T): T[] => (Array.isArray(v) ? v.filter(ok) : []);
+
+// Built-in sites plus valid user sites (which can't shadow a built-in id).
+export const effectiveSites = (builtin: Site[], s: Settings): Site[] => [
+  ...builtin,
+  ...list(s.sites, isSite).filter((u) => !builtin.some((b) => b.id === u.id))
+];
+
+// Built-in rules with the user's edits applied, plus the user's own rules.
+export const effectiveRules = (builtin: Rule[], s: Settings, siteIds: string[]): Rule[] => {
+  const overrides = s.overrides && typeof s.overrides === "object" ? s.overrides : {};
+  const edited = builtin.map((r) => {
+    const o = overrides[r.id];
+    return isRule(o, siteIds) && o.id === r.id && o.site === r.site ? { ...o, ...(r.special ? { special: r.special } : {}) } : r;
+  });
+  const own = list(s.custom, (r): r is Rule => isRule(r, siteIds)).filter((r) => !builtin.some((b) => b.id === r.id));
+  return [...edited, ...own];
 };

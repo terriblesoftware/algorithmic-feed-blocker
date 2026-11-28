@@ -2,7 +2,7 @@
 // Most blocking is a stylesheet in place before first paint; the MutationObserver
 // only detects navigation and runs the few targets that need JS.
 import { HIDDEN_ATTR, baseCss, normalizePath, plan as makePlan, siteFor } from "./core.ts";
-import { allRules, defaults, load, watch } from "./settings.ts";
+import { allRules, allSites, defaults, load, watch } from "./settings.ts";
 import { shorts } from "./shorts.ts";
 import { sites } from "./sites.ts";
 import { notice, resetNotice, uiCss } from "./ui.ts";
@@ -107,5 +107,12 @@ const start = (site: Site) => {
   }
 };
 
-const site = siteFor(sites, location.hostname);
-if (site) start(site);
+// Built-in sites start synchronously (before first paint); user-added sites
+// are only known once settings have loaded.
+const builtin = siteFor(sites, location.hostname);
+if (builtin) start(builtin);
+else
+  void load().then((s) => {
+    const site = siteFor(allSites(s), location.hostname);
+    if (site) start(site);
+  });

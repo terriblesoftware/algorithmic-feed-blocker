@@ -1,11 +1,13 @@
 // Settings live as flat keys in storage.local; `get(defaults)` fills in anything missing.
-import { isRule } from "./core.ts";
+import { effectiveRules, effectiveSites } from "./core.ts";
 import { rules, sites } from "./sites.ts";
-import type { Rule, Settings } from "./types.ts";
+import type { Rule, Settings, Site } from "./types.ts";
 
 export const defaults: Settings = {
   toggles: {},
+  sites: [],
   custom: [],
+  overrides: {},
   showNotice: false,
   noticeSec: 5,
   theme: "system",
@@ -29,7 +31,11 @@ export const watch = (cb: (s: Settings) => void): void =>
     if (area === "local") void load().then(cb);
   });
 
-export const allRules = (s: Settings): Rule[] => [
-  ...rules,
-  ...(Array.isArray(s.custom) ? s.custom.filter((r) => isRule(r, sites)) : [])
-];
+export const allSites = (s: Settings): Site[] => effectiveSites(sites, s);
+
+export const allRules = (s: Settings): Rule[] =>
+  effectiveRules(
+    rules,
+    s,
+    allSites(s).map((x) => x.id)
+  );

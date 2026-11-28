@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isEnabled, isRule, matchPath, normalizePath, plan, siteFor } from "../src/core.ts";
+import { effectiveRules, effectiveSites, isEnabled, isRule, isSite, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -119,9 +119,59 @@ test("generated selectors are well-formed", () => {
 
 test("rule ids are unique and built-ins validate as rules", () => {
   assert.equal(new Set(rules.map((r) => r.id)).size, rules.length);
-  for (const r of rules.filter((r) => !r.special)) assert.ok(isRule(r, sites), r.id);
-  assert.ok(!isRule({ id: "a", site: "nope", paths: ["*"], targets: [] }, sites));
-  assert.ok(!isRule({ id: "a", site: "x", paths: [], targets: [] }, sites));
-  assert.ok(!isRule({ id: "a", site: "x", paths: ["*"], targets: [{ css: "" }] }, sites));
-  assert.ok(!isRule({ id: "a", site: "x", paths: ["*"], targets: [], special: "shorts" }, sites));
+  const siteIds = sites.map((s) => s.id);
+  for (const r of rules.filter((r) => !r.special)) assert.ok(isRule(r, siteIds), r.id);
+  assert.ok(!isRule({ id: "a", site: "nope", paths: ["*"], targets: [] }, siteIds));
+  assert.ok(!isRule({ id: "a", site: "x", paths: [], targets: [] }, siteIds));
+  assert.ok(!isRule({ id: "a", site: "x", paths: ["*"], targets: [{ css: "" }] }, siteIds));
+  assert.ok(!isRule({ id: "a", site: "x", paths: ["*"], targets: [], special: "shorts" }, siteIds));
+  assert.ok(!isRule({ id: "a", site: "x", paths: ["*"], targets: [{ css: "a", paths: [] }] }, siteIds));
+});
+
+test("targets can apply on more pages than their rule", () => {
+  const yt = site("www.youtube.com");
+  const results = plan(rules, defaults, yt, "/results");
+  assert.ok(results.css.includes(`[page-subtype="home"]`), "home feed stays hidden while YouTube swaps pages");
+  assert.ok(!results.ids.includes("youtube.home"));
+  assert.equal(results.message, "");
+  assert.ok(!plan(rules, { ...defaults, toggles: { "youtube.home": false } }, yt, "/results").css.includes(`[page-subtype="home"]`));
+});
+
+const mySite = { id: "example-com", name: "Example", hosts: ["example.com", "*.example.org"] };
+const myRule: Rule = { id: "example-com.h1", site: "example-com", paths: ["*"], targets: [{ css: "h1" }] };
+
+test("user sites and rules", () => {
+  assert.ok(isSite(mySite));
+  assert.ok(!isSite({ ...mySite, id: "a.b" }), "ids must be dot-free");
+  assert.ok(!isSite({ ...mySite, hosts: ["https://example.com"] }));
+  assert.ok(!isSite({ ...mySite, hosts: [] }));
+  assert.deepEqual(matchPatterns(mySite.hosts), ["*://example.com/*", "*://*.example.org/*"]);
+
+  const s: Settings = { ...defaults, sites: [mySite, { id: "youtube", name: "Fake", hosts: ["evil.com"] }, { junk: 1 } as never], custom: [myRule] };
+  const all = effectiveSites(sites, s);
+  assert.deepEqual(all.map((x) => x.id), [...sites.map((x) => x.id), "example-com"], "invalid and shadowing sites are dropped");
+  assert.equal(siteFor(all, "sub.example.org")?.id, "example-com");
+
+  const ids = all.map((x) => x.id);
+  const effective = effectiveRules(rules, s, ids);
+  assert.ok(effective.some((r) => r.id === "example-com.h1"));
+  assert.ok(!effectiveRules(rules, { ...s, sites: [] }, sites.map((x) => x.id)).some((r) => r.id === "example-com.h1"), "rules of a deleted site vanish");
+  assert.deepEqual(plan(effective, s, mySite, "/anything").ids, ["example-com.h1"]);
+  assert.ok(!isEnabled(myRule, { "example-com": false }));
+});
+
+test("overrides edit built-in rules and keep their special behaviour", () => {
+  const ids = sites.map((x) => x.id);
+  const shorts = rules.find((r) => r.id === "youtube.shorts")!;
+  const { special: _, ...base } = shorts;
+  const edited: Rule = { ...base, targets: [{ css: ".my-shorts" }] };
+  const s: Settings = { ...defaults, overrides: { "youtube.shorts": edited } };
+  const result = effectiveRules(rules, s, ids).find((r) => r.id === "youtube.shorts")!;
+  assert.deepEqual(result.targets, [{ css: ".my-shorts" }]);
+  assert.equal(result.special, "shorts");
+  assert.equal(effectiveRules(rules, defaults, ids).find((r) => r.id === "youtube.shorts"), shorts, "reset = no override");
+  const wrongSite = { ...edited, site: "x" };
+  assert.equal(effectiveRules(rules, { ...defaults, overrides: { "youtube.shorts": wrongSite } }, ids).find((r) => r.id === "youtube.shorts"), shorts);
+  const clash = { ...myRule, id: "youtube.home", site: "youtube" };
+  assert.equal(effectiveRules(rules, { ...defaults, custom: [clash] }, ids).filter((r) => r.id === "youtube.home").length, 1);
 });

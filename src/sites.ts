@@ -145,10 +145,15 @@ export const rules: Rule[] = [
     site: "youtube",
     paths: ["/"],
     message: "Recommendations blocked.",
-    targets: css(
-      `:is(#home-page-skeleton, ytd-two-column-browse-results-renderer[page-subtype="home"])`,
-      parentOf(`[tab-identifier="FEwhat_to_watch"]`)
-    )
+    targets: [
+      // Only ever matches the Home feed, so it applies everywhere: YouTube keeps the
+      // old page around for a moment after navigating, which would otherwise flash.
+      {
+        css: `:is(#home-page-skeleton, :is(ytd-browse, ytd-two-column-browse-results-renderer)[page-subtype="home"])`,
+        paths: ["*"]
+      },
+      { css: parentOf(`[tab-identifier="FEwhat_to_watch"]`) }
+    ]
   },
   {
     id: "youtube.subscriptions",
@@ -158,7 +163,7 @@ export const rules: Rule[] = [
     paths: ["/feed/subscriptions"],
     message: "Subscriptions blocked.",
     defaultOff: true,
-    targets: css(`:is(ytd-browse, ytd-two-column-browse-results-renderer, ytm-browse)[page-subtype="subscriptions"]`)
+    targets: [{ css: `:is(ytd-browse, ytd-two-column-browse-results-renderer, ytm-browse)[page-subtype="subscriptions"]`, paths: ["*"] }]
   },
   {
     id: "youtube.related",

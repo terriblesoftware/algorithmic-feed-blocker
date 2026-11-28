@@ -1,7 +1,7 @@
 // The whole extension is driven by this data. Built-in and user rules share
 // one JSON-serialisable shape, so anything here can be stored, edited or toggled.
 
-export type SiteId = "x" | "reddit" | "youtube" | "tiktok" | "instagram";
+export type SiteId = string; // dot-free: rule ids are "<site>.<name>"
 
 export type Site = {
   id: SiteId;
@@ -19,6 +19,7 @@ export type Target = {
   shadow?: string; // apply `css` inside the shadow roots of hosts matching this selector
   andAfter?: boolean; // also hide every following sibling of a match
   action?: "hide" | "remove"; // default "hide"
+  paths?: string[]; // pages for this target, instead of the rule's (e.g. "*" for selectors that only match one page anyway)
 };
 
 export type Rule = {
@@ -39,7 +40,9 @@ export type ShortsMode = "prompt" | "home" | "watch";
 
 export type Settings = {
   toggles: Record<string, boolean>; // explicit on/off per rule id or id prefix (site)
-  custom: Rule[];
+  sites: Site[]; // user-added sites
+  custom: Rule[]; // user rules, for any site
+  overrides: Record<string, Rule>; // edited built-in rules, by id
   showNotice: boolean;
   noticeSec: number; // 0 = keep visible
   theme: Theme;

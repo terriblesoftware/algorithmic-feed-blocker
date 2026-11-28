@@ -183,7 +183,7 @@ const addRuleForm = (site: Site) => {
 
 const sitePanel = (site: Site) => {
   const siteOn = state.s.toggles[site.id] ?? true;
-  const custom = state.s.custom.filter((r) => r.site === site.id && isRule(r, sites));
+  const custom = state.s.custom.filter((r) => r.site === site.id && isRule(r, sites.map((x) => x.id)));
   const remove = (id: string) => update({ custom: state.s.custom.filter((r) => r.id !== id) });
   return h(
     "section",
@@ -220,7 +220,7 @@ const generalPanel = (s: Settings) => {
       return;
     }
     const list = Array.isArray(value) ? value : [];
-    const bad = list.findIndex((r) => !isRule(r, sites) || !r.targets.every((t) => validSelector(t.css)));
+    const bad = list.findIndex((r) => !isRule(r, sites.map((x) => x.id)) || !r.targets.every((t) => validSelector(t.css)));
     if (!Array.isArray(value) || bad >= 0) {
       message.textContent = Array.isArray(value) ? `Rule ${bad + 1} is invalid.` : "Expected a JSON array of rules.";
       return;
