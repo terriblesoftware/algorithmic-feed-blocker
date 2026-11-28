@@ -3,6 +3,7 @@
 // only detects navigation and runs the few targets that need JS.
 import { HIDDEN_ATTR, baseCss, normalizePath, plan as makePlan, siteFor } from "./core.ts";
 import { allRules, allSites, defaults, load, watch } from "./settings.ts";
+import { startPicker } from "./picker.ts";
 import { shorts } from "./shorts.ts";
 import { sites } from "./sites.ts";
 import { notice, resetNotice, uiCss } from "./ui.ts";
@@ -98,11 +99,15 @@ const start = (site: Site) => {
     sync(true);
   };
 
-  // Questions from the manager page ("how many elements does this selector match?").
+  // Requests from the manager page (match counts) and the popup (element picker).
   browser.runtime.onMessage.addListener((message) => {
     const m = message as { type?: string; selectors?: unknown };
     if (m.type === "count" && Array.isArray(m.selectors))
       return Promise.resolve(m.selectors.map((sel) => (typeof sel === "string" && sel ? queryAll(document, sel).length : 0)));
+    if (m.type === "pick") {
+      startPicker(site);
+      return Promise.resolve(true);
+    }
     return undefined;
   });
 
