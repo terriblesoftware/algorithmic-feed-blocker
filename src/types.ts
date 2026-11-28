@@ -18,6 +18,7 @@ export type Target = {
   notText?: string; // skip elements whose textContent includes this
   shadow?: string; // apply `css` inside the shadow roots of hosts matching this selector
   andAfter?: boolean; // also hide every following sibling of a match
+  up?: number; // act on the ancestor this many levels above each match (1 = its parent)
   action?: "hide" | "remove"; // default "hide"
   paths?: string[]; // pages for this target, instead of the rule's (e.g. "*" for selectors that only match one page anyway)
 };

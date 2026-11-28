@@ -38,8 +38,13 @@ export const needsJs = (t: Target): boolean => !!(t.text || t.notText || t.actio
 
 const hide = (selector: string) => `${selector} { display: none !important; }`;
 
-const targetCss = (t: Target): string =>
-  hide(t.andAfter ? `:is(${t.css}), :is(${t.css}) ~ *` : t.css);
+// The ancestor `levels` up from elements matching `selector`.
+export const parentOf = (selector: string, levels = 1): string => `:has(> ${"* > ".repeat(levels - 1)}:is(${selector}))`;
+
+const targetCss = (t: Target): string => {
+  const s = t.up ? parentOf(t.css, t.up) : t.css;
+  return hide(t.andAfter ? `:is(${s}), :is(${s}) ~ *` : s);
+};
 
 // Elements marked by the JS pass are hidden by the stylesheet as well.
 export const baseCss = [hide(`[${HIDDEN_ATTR}]`), hide(`[${HIDDEN_ATTR}="after"] ~ *`)].join("\n");
@@ -81,6 +86,7 @@ export const isTarget = (v: unknown): v is Target => {
     isOptStr(t.notText) &&
     isOptStr(t.shadow) &&
     isOptBool(t.andAfter) &&
+    (t.up === undefined || (Number.isInteger(t.up) && (t.up as number) >= 1 && (t.up as number) <= 10)) &&
     (t.action === undefined || t.action === "hide" || t.action === "remove") &&
     (t.paths === undefined || isPaths(t.paths))
   );

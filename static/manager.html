@@ -98,6 +98,8 @@
           <dd>Some sites build parts of the page in “shadow DOM”, which normal selectors can't see into. Put the selector of the hosting element here (e.g. <code>left-nav-top-section</code>) and the selector above applies inside it.</dd>
           <dt>Pages for this selector</dt>
           <dd>Overrides the rule's pages for this one selector.</dd>
+          <dt>Hide an element further up</dt>
+          <dd>Hides the element that many levels above the match instead of the match itself. Useful when only a heading is recognisable: match <code>h2</code> with text “Who to follow”, and 2 levels up hides the whole box it heads.</dd>
           <dt>Also hide everything after it</dt>
           <dd>Hides the match and all elements that follow it in the same container, e.g. everything from a “Discover more” header down.</dd>
           <dt>Remove from the page instead of hiding</dt>

@@ -39,15 +39,12 @@ const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
       <div><div><button data-expect="show">b</button><span data-expect="hide">s</span></div><div data-expect="show">second</div></div>
     </div></div>
     <div data-expect="hide"><div><span data-e2e="live-side-nav-channel"></span></div></div>`],
-  ["x", "/", `
-    <div aria-label="Trending">
-      <section data-expect="show"><div data-expect="hide"><div><a aria-label="Subscribe to Premium"></a></div></div></section>
-      <div data-expect="show"><div data-expect="hide"><span aria-label="Broadcast: live"></span></div><div data-expect="show">ok</div></div>
-      <div data-expect="hide"><div data-testid="news_sidebar"></div></div>
-    </div>
-    <div data-expect="show"><div><a aria-label="Subscribe to Premium">outside Trending</a></div></div>
-    <div aria-label="Home timeline"><div data-expect="hide">tabs</div><div data-expect="show">compose</div></div>
-    <main role="main"><div data-testid="cellInnerDiv" data-expect="hide"></div></main>`],
+  ["x", "/explore", `
+    <div><div data-expect="hide">Explore Trending News Sports</div><section data-expect="show"><h2 class="sr-only">Explore</h2>(hidden by the JS pass, not CSS)</section></div>
+    <div><div data-expect="show">search</div><div data-expect="show">no heading</div></div>`],
+  ["x", "/home", `
+    <main data-expect="hide">feed</main><nav><a aria-label="Home" data-expect="hide">Home</a></nav>
+    <a aria-label="Search and explore" data-expect="show">Explore</a>`, { "x.homepage": true }],
   ["reddit", "/", `
     <div data-expect="hide"><a id="popular-posts"></a></div>
     <div noun="games_drawer" data-expect="hide"></div><div data-expect="hide">after games</div><div data-expect="show">x</div>

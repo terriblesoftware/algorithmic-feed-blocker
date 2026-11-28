@@ -16,7 +16,7 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **Advanced settings** (manager page): every site and rule with an editor (pages, selectors, text filters, shadow DOM, mute…), live "matches N elements on your open tab" counts, add/edit sites, import/export, and a Help page explaining it all.
 
 ## Supported surfaces
-- **Twitter (X)**: home timeline (For You/Following), Explore, sidebar (trending, news, who to follow, Premium), "Discover more" under posts.
+- **Twitter (X)**: home timeline (For You/Following), Explore, sidebar (What's happening, Today's News, Who to follow), Premium/Grok upsells, "Discover more" under posts; off by default: the entire Home and Explore pages as a fallback. X has no stable ids or classes, so most rules find boxes by their heading text (English UI only). "Discover more" is unverified.
 - **Reddit**: front-page feeds, sorting and sidebar, Home/Popular/All and games navigation.
 - **YouTube** (desktop + m.): home feed, subscriptions feed (opt-in), related videos, end screens, Shorts (shelves, tabs, player).
 - **Any other site** you add, with your own rules (Firefox asks for access to that site when you add it).
@@ -37,7 +37,7 @@ A rule says which pages it applies to and what to hide:
 
 - `paths`: `/a` exact, `/a/*` one segment per `*`, `/a/**` subtree, `*` everywhere.
 - `targets[].css`: any CSS selector (`:has()`, `:is()`, `:not()`, attribute selectors… all work).
-- Optional per target: `text` / `notText` (match on text content), `shadow` (host selector; applies inside its shadow root), `andAfter` (also hide following siblings), `action: "remove"` (delete instead of hide), `paths` (pages for just this selector).
+- Optional per target: `text` / `notText` (match on text content), `shadow` (host selector; applies inside its shadow root), `andAfter` (also hide following siblings), `up` (act on the ancestor this many levels above the match; text filters still check the match), `action: "remove"` (delete instead of hide), `paths` (pages for just this selector).
 - Optional per rule: `label`, `hint`, `mute` (block media playback), `message` (in-page notice text), `defaultOff`.
 - Ids are dotted; switching off `tiktok` switches off every `tiktok.*` rule.
 

@@ -31,6 +31,12 @@ const textOk = (el: Element, t: Target): boolean => {
   return (!t.text || text.includes(t.text)) && (!t.notText || !text.includes(t.notText));
 };
 
+const ancestor = (el: Element, levels: number): Element | null => {
+  let e: Element | null = el;
+  for (let i = 0; i < levels && e; i++) e = e.parentElement;
+  return e;
+};
+
 const start = (site: Site) => {
   const root = document.documentElement;
   const style = document.createElement("style");
@@ -70,8 +76,9 @@ const start = (site: Site) => {
     let hits = 0;
     for (const t of p.js) {
       for (const scope of t.shadow ? shadowRoots(t.shadow) : [document]) {
-        for (const el of queryAll(scope, t.css)) {
-          if (el.hasAttribute(HIDDEN_ATTR) || !textOk(el, t)) continue;
+        for (const match of queryAll(scope, t.css)) {
+          const el = ancestor(match, t.up ?? 0);
+          if (!el || el.hasAttribute(HIDDEN_ATTR) || !textOk(match, t)) continue;
           hits += 1;
           if (t.action === "remove") el.remove();
           else el.setAttribute(HIDDEN_ATTR, t.andAfter ? "after" : "");

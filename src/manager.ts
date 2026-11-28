@@ -225,7 +225,7 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
       status,
       h(
         "details",
-        { open: !!(t.text || t.notText || t.shadow || t.andAfter || t.action || t.paths) },
+        { open: !!(t.text || t.notText || t.shadow || t.andAfter || t.up || t.action || t.paths) },
         h("summary", {}, "More options ", helpLink("options")),
         opt("text", "Only if its text contains", "Plain text, case-sensitive"),
         opt("notText", "Skip if its text contains", "Plain text, case-sensitive"),
@@ -238,6 +238,15 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
             else delete t.paths;
           }),
           "Leave empty to use the rule's pages"
+        ),
+        field(
+          "Hide an element further up",
+          input(`t${i}-up`, t.up ? String(t.up) : "", (v) => {
+            const n = Number(v);
+            if (Number.isInteger(n) && n >= 1 && n <= 10) t.up = n;
+            else delete t.up;
+          }, { type: "number", min: "0", max: "10", placeholder: "0" }),
+          "Levels above the match, e.g. 2 hides the match's grandparent. The text options still check the match itself."
         ),
         check("andAfter", "Also hide everything after it"),
         h(
@@ -318,6 +327,7 @@ const cleanRule = (r: Rule): Rule => {
       if (t.notText) c.notText = t.notText;
       if (t.shadow?.trim()) c.shadow = t.shadow.trim();
       if (t.andAfter) c.andAfter = true;
+      if (t.up) c.up = t.up;
       if (t.action === "remove") c.action = "remove";
       if (t.paths?.length) c.paths = t.paths;
       return c;

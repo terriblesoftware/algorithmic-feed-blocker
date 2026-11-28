@@ -1,5 +1,6 @@
 // Built-in sites and rules, as plain data. The helpers below only build
 // selector strings; the result is the same JSON shape users write by hand.
+import { parentOf } from "./core.ts";
 import type { Rule, Site, Target } from "./types.ts";
 
 export const sites: Site[] = [
@@ -13,12 +14,13 @@ export const sites: Site[] = [
 // An element with a class token ending in `suffix` (generated names like "css-1x2y-DivNavTab").
 const classEnds = (suffix: string) => `:is([class$="${suffix}"], [class*="${suffix} "])`;
 
-// The ancestor `levels` up from elements matching `selector`.
-const parentOf = (selector: string, levels = 1) => `:has(> ${"* > ".repeat(levels - 1)}:is(${selector}))`;
 
 const css = (...selectors: string[]): Target[] => selectors.map((s) => ({ css: s }));
 
-const xTrending = (inner: string) => `[aria-label="Trending"] ${inner}`;
+// A sidebar box, found by the text of its heading.
+const xBox = (title: string): Target => ({ css: "h2", text: title, up: 2 });
+const grok = "Get Grok Bot with X Premium";
+
 
 const tiktokFeed: Target[] = css(
   "#column-list-container, #column-list-container + *",
@@ -40,33 +42,45 @@ const redditFront = ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**
 const discover = `#app ${classEnds("DivNewDiscoverContainer")}`;
 
 export const rules: Rule[] = [
-  // X / Twitter
+  // X / Twitter. Its markup has no stable ids or class names, so most rules find a
+  // heading by its text and hide the box it belongs to (`up`). English UI only.
   {
     id: "x.home",
     label: "Home timeline",
     hint: "For You and Following feeds",
     site: "x",
     paths: ["/", "/home"],
-    message: "For You blocked.",
-    targets: css(
-      `:is([aria-labelledby="accessible-list-1"], [role="status"], [aria-label="Loading timeline"], [role="complementary"])`,
-      parentOf(`[aria-label="Timeline: Your Home Timeline"]`, 2),
-      `main[role="main"] :is(article, div[data-testid="cellInnerDiv"])`,
-      `:is([aria-label="Timeline: Explore"], [aria-label="Timeline: Trending now"])`,
-      `[aria-label="Home timeline"] > :first-child`
-    )
+    message: "Timeline blocked.",
+    targets: [{ css: "h2.sr-only", text: "Your Home Timeline", up: 1 }]
   },
   {
     id: "x.explore",
     label: "Explore",
-    hint: "Trending and topic feeds",
+    hint: "Trending and topic feeds, with their tabs",
     site: "x",
     paths: ["/explore/**"],
-    targets: css(
-      parentOf(`[aria-label="Timeline: Explore"]`, 2),
-      `[aria-label="Home timeline"] nav`,
-      `[aria-label="Loading timeline"]`
-    )
+    message: "Explore blocked.",
+    targets: [{ css: "h2.sr-only", text: "Explore", up: 1 }, { css: ":has(+ section > h2.sr-only)" }]
+  },
+  {
+    id: "x.homepage",
+    label: "Entire Home page",
+    hint: "Fallback if the timeline rule stops working; also hides the Home button",
+    site: "x",
+    paths: ["/", "/home"],
+    message: "Home blocked.",
+    defaultOff: true,
+    targets: [{ css: `:is(main, [role="main"])` }, { css: `a[aria-label="Home"]`, paths: ["*"] }]
+  },
+  {
+    id: "x.explorepage",
+    label: "Entire Explore page",
+    hint: "Fallback if the Explore rule stops working; also hides the Explore button",
+    site: "x",
+    paths: ["/explore/**"],
+    message: "Explore blocked.",
+    defaultOff: true,
+    targets: [{ css: `:is(main, [role="main"])` }, { css: `a[aria-label="Search and explore"]`, paths: ["*"] }]
   },
   {
     id: "x.replies",
@@ -85,26 +99,18 @@ export const rules: Rule[] = [
   {
     id: "x.sidebar",
     label: "Sidebar",
-    hint: "Trends, news, who to follow, broadcasts",
+    hint: "What’s happening, Today’s News, Who to follow",
     site: "x",
     paths: ["*"],
-    targets: css(
-      parentOf(xTrending(`[data-testid="news_sidebar"]`)),
-      parentOf(xTrending(`[aria-label="Timeline: Trending now"]`), 2),
-      parentOf(xTrending(`[aria-label="Who to follow"]`), 2),
-      xTrending(`> * > :has([aria-label^="Broadcast"])`)
-    )
+    targets: [xBox("What’s happening"), xBox("Today’s News"), xBox("Who to follow"), xBox(grok)]
   },
   {
     id: "x.premium",
     label: "Premium upsells",
-    hint: "Subscribe prompts in the menu and sidebar",
+    hint: "Subscribe and Grok prompts in the menu and sidebar",
     site: "x",
     paths: ["*"],
-    targets: css(
-      `:is([aria-label="Premium"], [data-testid="premium-signup-tab"])`,
-      parentOf(xTrending(`[aria-label="Subscribe to Premium"]`), 2)
-    )
+    targets: [...css(`:is([aria-label="Premium"], [data-testid="premium-signup-tab"], [aria-label="${grok}"])`), xBox(grok)]
   },
   // Reddit
   {

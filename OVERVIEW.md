@@ -34,7 +34,7 @@ and a thin **content script** that applies that description.
    runs JS targets (text filters, `remove`) and injects styles into matching shadow roots.
 
 ## Targets
-- Pure CSS targets (`css`, optionally `andAfter`) go into the stylesheet: zero JS cost.
+- Pure CSS targets (`css`, optionally `andAfter` and `up`) go into the stylesheet: zero JS cost.
 - JS targets (`text`, `notText`, `action: "remove"`) are evaluated in the MutationObserver callback, which runs
   before paint. Hidden matches get `data-afb-hidden` (or `="after"` for `andAfter`); the stylesheet hides those.
 - `shadow` targets get the same CSS injected into the host's shadow root (`openOrClosedShadowRoot`).

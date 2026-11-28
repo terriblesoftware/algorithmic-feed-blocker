@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { effectiveRules, effectiveSites, isEnabled, isRule, isSite, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
+import { effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -92,8 +92,8 @@ test("plan reflects toggles, mute, messages and shorts", () => {
 
 test("targets split into stylesheet, shadow styles and JS", () => {
   const status = plan(rules, defaults, site("x.com"), "/a/status/1");
-  assert.equal(status.js.length, 1);
-  assert.equal(status.js[0]?.notText, "Probable spam");
+  assert.ok(status.js.some((t) => t.notText === "Probable spam"));
+  assert.ok(status.js.some((t) => t.text === "Who to follow" && t.up === 2));
   assert.ok(!status.css.includes("Timeline: Conversation"));
 
   const reddit = plan(rules, defaults, site("www.reddit.com"), "/");
@@ -103,6 +103,11 @@ test("targets split into stylesheet, shadow styles and JS", () => {
 
   const andAfter: Rule = { id: "t", site: "x", paths: ["*"], targets: [{ css: ".a", andAfter: true }] };
   assert.equal(plan([andAfter], defaults, site("x.com"), "/").css, ":is(.a), :is(.a) ~ * { display: none !important; }");
+
+  // Without text filters, `up` compiles to CSS too.
+  const up: Rule = { id: "t", site: "x", paths: ["*"], targets: [{ css: "h2", up: 2 }] };
+  assert.equal(plan([up], defaults, site("x.com"), "/").css, ":has(> * > :is(h2)) { display: none !important; }");
+  assert.ok(!isTarget({ css: "h2", up: 0 }) && !isTarget({ css: "h2", up: 1.5 }) && isTarget({ css: "h2", up: 3 }));
 });
 
 test("generated selectors are well-formed", () => {
