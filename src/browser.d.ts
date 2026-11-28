@@ -1,4 +1,15 @@
 // The small slice of the WebExtension API this extension uses.
+type Listener<A extends unknown[]> = { addListener(cb: (...args: A) => void): void };
+
+type ContentScript = {
+  id: string;
+  matches: string[];
+  js: string[];
+  runAt: "document_start";
+  allFrames?: boolean;
+  world?: "MAIN" | "ISOLATED";
+};
+
 declare const browser: {
   storage: {
     local: {
@@ -6,14 +17,31 @@ declare const browser: {
       set(items: object): Promise<void>;
       clear(): Promise<void>;
     };
-    onChanged: {
-      addListener(cb: (changes: Record<string, unknown>, area: string) => void): void;
-    };
+    onChanged: Listener<[changes: Record<string, unknown>, area: string]>;
+  };
+  permissions: {
+    contains(p: { origins: string[] }): Promise<boolean>;
+    request(p: { origins: string[] }): Promise<boolean>;
+    remove(p: { origins: string[] }): Promise<boolean>;
+    onAdded: Listener<[unknown]>;
+    onRemoved: Listener<[unknown]>;
+  };
+  scripting: {
+    registerContentScripts(scripts: ContentScript[]): Promise<void>;
+    unregisterContentScripts(filter?: { ids: string[] }): Promise<void>;
+    getRegisteredContentScripts(): Promise<{ id: string }[]>;
   };
   tabs: {
-    query(q: { active: boolean; currentWindow: boolean }): Promise<{ url?: string }[]>;
+    query(q: { active?: boolean; currentWindow?: boolean; url?: string[] }): Promise<{ id?: number; url?: string }[]>;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+    create(p: { url: string }): Promise<unknown>;
   };
   runtime: {
-    openOptionsPage(): Promise<void>;
+    getURL(path: string): string;
+    onStartup: Listener<[]>;
+    onInstalled: Listener<[unknown]>;
+    onMessage: Listener<[message: unknown, sender: unknown]> & {
+      addListener(cb: (message: unknown, sender: unknown) => Promise<unknown> | undefined): void;
+    };
   };
 };
