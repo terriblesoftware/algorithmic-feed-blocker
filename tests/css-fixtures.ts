@@ -8,14 +8,19 @@ import { defaults } from "../src/settings.ts";
 import { rules, sites } from "../src/sites.ts";
 import type { SiteId } from "../src/types.ts";
 
-const fixtures: [SiteId, string, string][] = [
+const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
   ["tiktok", "/", `
     <div id="app">
       <div class="css-1a-DivNavTab e1"><a data-expect="show">Following</a><a data-expect="hide">For You</a></div>
       <div class="css-DivNavTabX"><a data-expect="show">x</a><a data-expect="show">y</a></div>
       <div class="first css-9-DivLoadingContainer" data-expect="hide"></div>
       <div data-e2e="video-card"><video data-expect="hide"></video></div>
-      <div data-e2e="nav-foryou" data-expect="hide"></div>
+      <h2 data-expect="hide"><div><a data-e2e="nav-foryou">For You</a></div></h2>
+      <h2 data-expect="hide"><div><a data-e2e="nav-explore">Explore</a></div></h2>
+      <h2 data-expect="hide"><div><a data-e2e="nav-following">Following</a></div></h2>
+      <h2 data-expect="hide"><div><div><a data-e2e="nav-live">LIVE</a></div></div></h2>
+      <h2 data-expect="show"><div><a data-e2e="nav-friends">Friends</a></div></h2>
+      <a data-e2e="nav-foryou" data-expect="hide">collapsed sidebar</a>
     </div>
     <div id="column-list-container" data-expect="hide"></div><div data-expect="hide">next</div><div data-expect="show">after</div>
     <div id="main-content-homepage_follow"><div class="css-z-DivOneColSkeletonCard" data-expect="hide"></div><div data-expect="show"></div></div>`],
@@ -56,7 +61,13 @@ const fixtures: [SiteId, string, string][] = [
   ["youtube", "/", `
     <div data-expect="hide"><a class="pivot-bar-item-tab pivot-shorts"></a></div>
     <ytd-two-column-browse-results-renderer page-subtype="home" data-expect="hide"></ytd-two-column-browse-results-renderer>
-    <ytd-two-column-browse-results-renderer page-subtype="subscriptions" data-expect="show"></ytd-two-column-browse-results-renderer>`],
+    <ytd-two-column-browse-results-renderer page-subtype="subscriptions" data-expect="show"></ytd-two-column-browse-results-renderer>
+    <ytd-guide-entry-renderer data-expect="show"><a id="endpoint" href="/feed/subscriptions">Subscriptions (off by default)</a></ytd-guide-entry-renderer>`],
+  ["youtube", "/watch", `
+    <ytd-guide-entry-renderer data-expect="hide"><a id="endpoint" href="/feed/subscriptions" title="Subscriptions"></a></ytd-guide-entry-renderer>
+    <ytd-mini-guide-entry-renderer data-expect="hide"><a href="/feed/subscriptions"></a></ytd-mini-guide-entry-renderer>
+    <ytm-pivot-bar-item-renderer data-expect="hide"><div class="pivot-bar-item-tab pivot-subs"></div></ytm-pivot-bar-item-renderer>
+    <ytd-guide-entry-renderer data-expect="show"><a id="endpoint" href="/feed/history">History</a></ytd-guide-entry-renderer>`, { "youtube.subscriptions": true }],
   ["instagram", "/", `
     <main><div data-expect="show"><div data-expect="hide">feed</div><div data-expect="show">x</div></div><div data-expect="show"></div></main>`]
 ];
@@ -64,8 +75,8 @@ const fixtures: [SiteId, string, string][] = [
 const site = (id: SiteId) => sites.find((s) => s.id === id)!;
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 const frames = fixtures
-  .map(([id, path, html]) => {
-    const css = plan(rules, defaults, site(id), path).css;
+  .map(([id, path, html, toggles = {}]) => {
+    const css = plan(rules, { ...defaults, toggles }, site(id), path).css;
     return `<iframe title="${id} ${path}" srcdoc="${escape(`<style>${css}</style>${html}`)}"></iframe>`;
   })
   .join("\n");

@@ -26,9 +26,14 @@ const tiktokFeed: Target[] = css(
   `#main-content-homepage_follow :is(${classEnds("DivOneColSkeletonCard")}, ${classEnds("ActionItemPlaceHolder")})`,
   `#app ${classEnds("NavTab")} > :nth-child(2)`,
   `#app ${classEnds("DivLoadingContainer")}`,
-  `#app ${classEnds("DivOpenTikTokButtonWrapper")}`,
-  `#app [data-e2e="nav-foryou"]`
+  `#app ${classEnds("DivOpenTikTokButtonWrapper")}`
 );
+
+// A sidebar link, hidden on every page together with its wrapper, so the menu closes up.
+const tiktokNav = (name: string): Target => ({
+  css: `#app :is(h2:has([data-e2e="nav-${name}"]), [data-e2e="nav-${name}"])`,
+  paths: ["*"]
+});
 
 const redditFront = ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**", "/r/popular/**"];
 
@@ -163,7 +168,14 @@ export const rules: Rule[] = [
     paths: ["/feed/subscriptions"],
     message: "Subscriptions blocked.",
     defaultOff: true,
-    targets: [{ css: `:is(ytd-browse, ytd-two-column-browse-results-renderer, ytm-browse)[page-subtype="subscriptions"]`, paths: ["*"] }]
+    targets: [
+      { css: `:is(ytd-browse, ytd-two-column-browse-results-renderer, ytm-browse)[page-subtype="subscriptions"]`, paths: ["*"] },
+      // The menu entry, on every page (like Shorts).
+      {
+        css: `:is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer, ytm-pivot-bar-item-renderer):has([href="/feed/subscriptions"], .pivot-subs)`,
+        paths: ["*"]
+      }
+    ]
   },
   {
     id: "youtube.related",
@@ -203,7 +215,7 @@ export const rules: Rule[] = [
     paths: ["/", "/foryou/**"],
     message: "For You blocked.",
     mute: true,
-    targets: tiktokFeed
+    targets: [...tiktokFeed, tiktokNav("foryou")]
   },
   {
     id: "tiktok.following",
@@ -212,7 +224,7 @@ export const rules: Rule[] = [
     paths: ["/following/**"],
     message: "Following blocked.",
     mute: true,
-    targets: tiktokFeed
+    targets: [...tiktokFeed, tiktokNav("following")]
   },
   {
     id: "tiktok.explore",
@@ -222,11 +234,7 @@ export const rules: Rule[] = [
     paths: ["/explore/**"],
     message: "Explore blocked.",
     mute: true,
-    targets: css(
-      "#main-content-explore_page > *",
-      `#app ${classEnds("DivOpenTikTokButtonWrapper")}`,
-      `#app [data-e2e="nav-foryou"]`
-    )
+    targets: [...css("#main-content-explore_page > *", `#app ${classEnds("DivOpenTikTokButtonWrapper")}`), tiktokNav("explore")]
   },
   {
     id: "tiktok.discover",
@@ -252,7 +260,7 @@ export const rules: Rule[] = [
       `#tiktok-live-main-container-id > .bg-UIPageFlat1 > :nth-child(2) > :first-child > :not(button)`,
       parentOf(`[data-e2e="live-side-nav-channel"]`, 2),
       parentOf(`[data-e2e="LivePage-GetCoin"]`)
-    )
+    ).concat(tiktokNav("live"))
   },
   // Instagram
   {

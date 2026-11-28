@@ -82,7 +82,9 @@ test("plan reflects toggles, mute, messages and shorts", () => {
   const off = plan(rules, { ...defaults, toggles: { "tiktok.following": false } }, tiktok, "/following");
   assert.deepEqual(off.ids, []);
   assert.equal(off.mute, false);
-  assert.equal(off.css, "");
+  assert.ok(!off.css.includes("#column-list-container"));
+  // The other feeds' sidebar links stay hidden on every page; Following's comes back.
+  assert.ok(off.css.includes("nav-foryou") && !off.css.includes("nav-following"));
 
   assert.equal(plan(rules, defaults, site("youtube.com"), "/shorts/abc").shorts, true);
   assert.equal(plan(rules, { ...defaults, toggles: { youtube: false } }, site("youtube.com"), "/shorts/abc").shorts, false);
