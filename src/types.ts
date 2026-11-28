@@ -1,0 +1,58 @@
+// The whole extension is driven by this data. Built-in and user rules share
+// one JSON-serialisable shape, so anything here can be stored, edited or toggled.
+
+export type SiteId = "x" | "reddit" | "youtube" | "tiktok" | "instagram";
+
+export type Site = {
+  id: SiteId;
+  name: string;
+  hosts: string[]; // exact host, or "*.example.com" for the domain and its subdomains
+};
+
+// One thing to block. Targets that only carry `css` (plus optional `andAfter`)
+// compile into the stylesheet and cost no JS at all. `text`, `notText`,
+// `shadow` and `action: "remove"` need a small JS pass instead.
+export type Target = {
+  css: string; // CSS selector (list)
+  text?: string; // only elements whose textContent includes this
+  notText?: string; // skip elements whose textContent includes this
+  shadow?: string; // apply `css` inside the shadow roots of hosts matching this selector
+  andAfter?: boolean; // also hide every following sibling of a match
+  action?: "hide" | "remove"; // default "hide"
+};
+
+export type Rule = {
+  id: string; // dotted and hierarchical: disabling "tiktok" disables "tiktok.foryou"
+  label?: string;
+  site: SiteId;
+  paths: string[]; // "/a" exact, "/a/*" one segment per "*", "/a/**" subtree, "*" anything
+  targets: Target[];
+  mute?: boolean; // block media playback in the page while active
+  message?: string; // in-page notice text
+  special?: "shorts"; // YouTube Shorts redirect/prompt behaviour
+};
+
+export type Theme = "system" | "light" | "dark";
+export type ShortsMode = "prompt" | "home" | "watch";
+
+export type Settings = {
+  disabled: string[]; // rule ids or id prefixes
+  custom: Rule[];
+  showNotice: boolean;
+  noticeSec: number; // 0 = keep visible
+  theme: Theme;
+  debug: boolean;
+  shortsMode: ShortsMode;
+  shortsPromptSec: number;
+};
+
+// What the content script should do on a given page; computed purely by `plan`.
+export type Plan = {
+  css: string; // stylesheet for the document
+  shadow: { host: string; css: string }[]; // stylesheets for shadow roots
+  js: Target[]; // targets needing the JS pass
+  mute: boolean;
+  message: string;
+  shorts: boolean;
+  ids: string[]; // active rule ids, for debugging
+};
