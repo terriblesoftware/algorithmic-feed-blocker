@@ -1,14 +1,19 @@
 {
   "name": "algorithmic-feed-blocker",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && esbuild src/content.ts --bundle --format=iife --target=es2019 --outfile=algoblock-content.js && esbuild src/pageMediaGuard.ts --bundle --format=iife --target=es2019 --outfile=algoblock-media-guard.js",
-    "test": "rm -rf test-dist && tsc -p tsconfig.test.json && node --test test-dist/tests/*.test.js",
-    "pack": "npm run build && zip -r algorithmic-feed-blocker.xpi manifest.json algoblock-content.js algoblock-media-guard.js popup.html popup.js popup.css"
+    "build": "npm run typecheck && rm -rf dist && mkdir -p dist && cp static/* dist/ && esbuild src/content.ts src/page.ts src/popup.ts src/options.ts --bundle --format=iife --target=firefox128 --outdir=dist",
+    "test": "node --test \"tests/*.test.ts\"",
+    "test:css": "node tests/css-fixtures.ts",
+    "lint": "npm run build && web-ext lint --source-dir dist",
+    "pack": "npm run build && web-ext build --source-dir dist --artifacts-dir . --overwrite-dest",
+    "start": "npm run build && web-ext run --source-dir dist"
   },
   "devDependencies": {
-    "typescript": "^5.4.0"
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
   }
 }

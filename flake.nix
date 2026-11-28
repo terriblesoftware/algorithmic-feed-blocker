@@ -13,10 +13,10 @@
       in {
         devShells.default = pkgs.mkShell {
           packages = [
-            pkgs.nodejs_22
-            pkgs.nodePackages.typescript
+            pkgs.nodejs_24
+            pkgs.typescript
             pkgs.esbuild
-            pkgs.zip
+            pkgs.web-ext
           ];
         };
       });

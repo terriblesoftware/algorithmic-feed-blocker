@@ -1,8 +1,6 @@
 node_modules/
 package-lock.json
-algoblock-content.js
-algoblock-media-guard.js
-test-dist/
+dist/
 *.xpi
 *.zip
 .DS_Store
