@@ -9,23 +9,38 @@
 <body>
   <main class="wrap">
     <header class="simple-hero">
-      <h1>Algorithmic Feed Blocker Settings</h1>
+      <h1>Algorithmic Feed Blocker</h1>
     </header>
 
     <section class="panel">
       <div class="panel-head">
         <div>
+          <p class="label">Sites</p>
+          <p class="hint">Turn blocking on or off per site.</p>
+        </div>
+      </div>
+      <div id="sites" class="stack"></div>
+      <label class="row">
+        <span>Block TikTok Following feed</span>
+        <input type="checkbox" data-rule="tiktok.following">
+      </label>
+      <button id="openOptions" class="secondary">Manage individual rules…</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
           <p class="label">Notice</p>
-          <p class="hint">Toggle and set auto-hide.</p>
+          <p class="hint">Show a short message when something is blocked.</p>
         </div>
         <label class="switch">
-          <input type="checkbox" id="toggleNotice">
+          <input type="checkbox" data-key="showNotice">
           <span class="slider" aria-hidden="true"></span>
         </label>
       </div>
       <label class="row">
         <span>Hide after (seconds)</span>
-        <input type="number" id="duration" min="0" step="1">
+        <input type="number" data-key="noticeSec" min="0" step="1">
       </label>
       <p class="hint">Use 0 to keep the notice always visible.</p>
     </section>
@@ -36,35 +51,22 @@
       </div>
       <div class="stack">
         <label class="row">
-          <input type="radio" name="shortsMode" value="prompt" checked>
+          <input type="radio" name="shortsMode" value="prompt" data-key="shortsMode">
           <span>Ask before opening a short</span>
         </label>
         <label class="row">
-          <input type="radio" name="shortsMode" value="home">
+          <input type="radio" name="shortsMode" value="home" data-key="shortsMode">
           <span>Always send shorts to homepage</span>
         </label>
         <label class="row">
-          <input type="radio" name="shortsMode" value="watch">
+          <input type="radio" name="shortsMode" value="watch" data-key="shortsMode">
           <span>Always open shorts in regular player</span>
         </label>
       </div>
       <label class="row">
         <span>Prompt duration (seconds)</span>
-        <input type="number" id="shortsPromptDuration" min="1" step="1">
+        <input type="number" data-key="shortsPromptSec" min="1" step="1">
       </label>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <p class="label">Following feeds</p>
-          <p class="hint">Block Following/Subscriptions timelines.</p>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="toggleFollowingFeed">
-          <span class="slider" aria-hidden="true"></span>
-        </label>
-      </div>
     </section>
 
     <section class="panel">
@@ -73,15 +75,15 @@
       </div>
       <div class="stack">
         <label class="row">
-          <input type="radio" name="theme" value="system" checked>
+          <input type="radio" name="theme" value="system" data-key="theme">
           <span>Follow system</span>
         </label>
         <label class="row">
-          <input type="radio" name="theme" value="light">
+          <input type="radio" name="theme" value="light" data-key="theme">
           <span>Light</span>
         </label>
         <label class="row">
-          <input type="radio" name="theme" value="dark">
+          <input type="radio" name="theme" value="dark" data-key="theme">
           <span>Dark</span>
         </label>
       </div>
@@ -90,11 +92,11 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <p class="label">Debug tracing</p>
-          <p class="hint">Log selector traces to the console.</p>
+          <p class="label">Debug logging</p>
+          <p class="hint">Log active rules and JS matches to the console.</p>
         </div>
         <label class="switch">
-          <input type="checkbox" id="toggleDebugTrace">
+          <input type="checkbox" data-key="debug">
           <span class="slider" aria-hidden="true"></span>
         </label>
       </div>
@@ -102,7 +104,6 @@
 
     <div id="status" role="status" aria-live="polite"></div>
   </main>
-
   <script src="popup.js"></script>
 </body>
 </html>
