@@ -15,6 +15,8 @@ Working rules:
 - Keep TypeScript strict (see `tsconfig.json`); only erasable TS syntax (tests run on Node's type stripping).
 - Changing or adding selectors: prefer plain CSS targets; use `text`/`shadow`/`remove` only when CSS can't.
   Add a fixture to `tests/css-fixtures.ts` for any non-trivial selector translation.
+- Built-in and user rules share one format (`src/types.ts`); keep it JSON-serialisable and validated in `core.ts`
+  (`isRule`, `isSite`), since user data comes from storage and imports.
 - Prefer `nix develop` for tooling; avoid committing `package-lock.json`.
 
 Git habits:

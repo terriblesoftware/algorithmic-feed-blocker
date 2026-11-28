@@ -1,6 +1,6 @@
 # Algorithmic Feed Blocker (Firefox)
 
-Minimal Firefox extension that blocks algorithmic/recommended feeds on X (Twitter), Reddit, YouTube, TikTok and Instagram. No network calls; settings live in `browser.storage.local`.
+Minimal Firefox extension that blocks algorithmic/recommended feeds on YouTube, Reddit, Twitter (X), TikTok and Instagram, and lets you block things on any other site too. No network calls; settings live in `browser.storage.local`.
 
 This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for how it works and `AGENTS.md` for agent rules.
 
@@ -8,12 +8,18 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **Hides feeds with one stylesheet** in place at `document_start`, before the page paints, so there is no flicker, no polling, and no fighting with the site's own page code.
 - **Mutes media** on feed routes (TikTok) from inside the page, so hidden or detached videos and WebAudio can't play.
 - **Redirects YouTube Shorts** to the homepage, to the regular player, or home with an "open in player?" prompt.
-- **Rules are data**: every site and feature has its own switch in the settings (toolbar popup or options page, one tab per site), and you can add your own rules there too.
+- **Rules are data**: built-in and your own rules are the same thing. Every site and rule has a switch, built-in rules can be edited (and reset), and you can add rules and whole new sites.
+
+## Using it
+- **Toolbar popup**: opens on the site you're on, with a switch per feature (and options like what Shorts do). *← All sites* lists every site; on an unknown site, *Block things on this site…* adds it.
+- **Pick an element to block** (popup): click the thing you don't want, adjust with Broader/Narrower, choose this page or the whole site, press Block.
+- **Advanced settings** (manager page): every site and rule with an editor (pages, selectors, text filters, shadow DOM, mute…), live "matches N elements on your open tab" counts, add/edit sites, import/export, and a Help page explaining it all.
 
 ## Supported surfaces
-- **X/Twitter**: home timeline (For You/Following), Explore, sidebar (trending, news, who to follow, Premium), "Discover more" under posts.
+- **Twitter (X)**: home timeline (For You/Following), Explore, sidebar (trending, news, who to follow, Premium), "Discover more" under posts.
 - **Reddit**: front-page feeds, sorting and sidebar, Home/Popular/All and games navigation.
 - **YouTube** (desktop + m.): home feed, subscriptions feed (opt-in), related videos, end screens, Shorts (shelves, tabs, player).
+- **Any other site** you add, with your own rules (Firefox asks for access to that site when you add it).
 - **TikTok**: For You, Following, Explore, Discover, Live; media is muted on these pages.
 - **Instagram**: home feed, Reels, Explore.
 
@@ -31,11 +37,11 @@ A rule says which pages it applies to and what to hide:
 
 - `paths`: `/a` exact, `/a/*` one segment per `*`, `/a/**` subtree, `*` everywhere.
 - `targets[].css`: any CSS selector (`:has()`, `:is()`, `:not()`, attribute selectors… all work).
-- Optional per target: `text` / `notText` (match on text content), `shadow` (host selector; applies inside its shadow root), `andAfter` (also hide following siblings), `action: "remove"` (delete instead of hide).
+- Optional per target: `text` / `notText` (match on text content), `shadow` (host selector; applies inside its shadow root), `andAfter` (also hide following siblings), `action: "remove"` (delete instead of hide), `paths` (pages for just this selector).
 - Optional per rule: `label`, `hint`, `mute` (block media playback), `message` (in-page notice text), `defaultOff`.
 - Ids are dotted; switching off `tiktok` switches off every `tiktok.*` rule.
 
-Simple rules (one selector) can be added from a site's tab; the ⚙ tab → *Advanced* edits all your rules as JSON. Built-in rules are in `src/sites.ts`.
+Built-in rules live in `src/sites.ts`; your rules, sites and edits are stored in settings (`custom`, `sites`, `overrides`) and can be exported/imported as JSON from the manager page.
 
 ## Development
 Nix-first: `nix develop` provides Node, TypeScript, esbuild and web-ext.
