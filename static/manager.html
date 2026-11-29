@@ -100,14 +100,14 @@
           Patterns are matched against the part of the address after the domain, without <code>?query</code> or <code>#hash</code>.
           Separate several with new lines, spaces or commas.
         </p>
-        <table>
+        <div class="table-wrap"><table>
           <tr><th>Pattern</th><th>Matches</th><th>Example</th></tr>
           <tr><td><code>*</code></td><td>every page</td><td>sidebars, menus</td></tr>
           <tr><td><code>/</code></td><td>only the start page</td><td>a home feed</td></tr>
           <tr><td><code>/home</code></td><td>exactly that page (a trailing <code>/</code> doesn't matter)</td><td><code>/home</code>, not <code>/home/x</code></td></tr>
           <tr><td><code>/watch/**</code></td><td>a page and everything below it</td><td><code>/watch</code>, <code>/watch/abc</code></td></tr>
           <tr><td><code>/*/status/*</code></td><td>one path segment per <code>*</code></td><td><code>/jack/status/20</code></td></tr>
-        </table>
+        </table></div>
         <p>
           A single selector can have its own pages (<em>More options → Pages for this selector</em>). Use <code>*</code>
           there for things that only exist on one page anyway. Sites that switch pages without reloading often keep the
@@ -121,7 +121,7 @@
           A selector describes which elements to hide. To find one yourself: right-click the thing on the page →
           <em>Inspect</em>, look at the highlighted element and its parents, and pick something that looks stable.
         </p>
-        <table>
+        <div class="table-wrap"><table>
           <tr><th>Selector</th><th>Hides</th></tr>
           <tr><td><code>aside</code></td><td>every <code>&lt;aside&gt;</code> element</td></tr>
           <tr><td><code>#related</code></td><td>the element with <code>id="related"</code></td></tr>
@@ -136,7 +136,7 @@
           <tr><td><code>h2 ~ *</code></td><td>everything after an <code>h2</code> in the same container</td></tr>
           <tr><td><code>main &gt; :not(nav)</code></td><td>everything in <code>main</code> except the nav (“keep only”)</td></tr>
           <tr><td><code>#a, #b</code></td><td>either of them</td></tr>
-        </table>
+        </table></div>
         <p>
           Prefer ids, test attributes (<code>data-testid</code>, <code>data-e2e</code>), <code>aria-*</code> attributes and
           readable class names. They change less often than positions like <code>:nth-child(2)</code> or random-looking classes.

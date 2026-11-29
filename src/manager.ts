@@ -240,6 +240,9 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // Editor inputs write straight into the draft (no re-render while typing);
 // only structural changes (add/remove selector) re-render.
+// Whether each target's "More options" is open, so a re-render doesn't fold or unfold it.
+const optionsOpen = new WeakMap<Target, boolean>();
+
 const editor = (site: Site, draft: Draft): HTMLElement => {
   const r = draft.rule;
   const base = builtin(r.id);
@@ -285,7 +288,10 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
       status,
       h(
         "details",
-        { open: !!(t.text || t.notText || t.shadow || t.andAfter || t.up || t.action || t.paths) },
+        {
+          open: optionsOpen.get(t) ?? !!(t.text || t.notText || t.shadow || t.andAfter || t.up || t.action || t.paths),
+          ontoggle: (e) => void optionsOpen.set(t, (e.target as HTMLDetailsElement).open)
+        },
         h("summary", {}, "More options ", helpLink("options")),
         // In the order they apply: where to look, which matches to keep, what to hide, and how.
         h(
