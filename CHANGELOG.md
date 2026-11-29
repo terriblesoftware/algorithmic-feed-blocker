@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+### Settings page
+- Fixed the layout shifting on phones (Firefox for Android): the menu no longer spreads out or rewraps when you switch
+  pages, the page no longer gets wider than the screen, text sizes stay consistent, and tapping a field doesn't zoom in.
+- The live match count under each selector has room reserved, so the form doesn't jump when it appears.
+- Open "More options" sections stay open when you add or remove a selector.
+- Help tables scroll sideways on narrow screens instead of widening the page.
+
 ## 1.0.0
 
 A complete rewrite.
