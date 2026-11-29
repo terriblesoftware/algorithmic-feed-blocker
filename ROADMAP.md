@@ -13,7 +13,6 @@ JavaScript only where CSS can't do the job.
   This is the one kind of rule the current format can't express.
 - **Highlight from the editor**: outline what a selector matches on the open tab, next to the live count.
 - **Pick into an existing rule**: start the picker from a rule and add the result as another selector.
-- **Publish** on addons.mozilla.org.
 
 ## Maybe
 - Cancel media downloads on muted pages to save bandwidth (`webRequest` blocking still works in Firefox MV3).

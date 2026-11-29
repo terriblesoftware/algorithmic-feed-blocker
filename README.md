@@ -4,6 +4,8 @@ A minimal, efficient and powerful open-source Firefox extension that removes alg
 recommended, Shorts) from Twitter/X, Reddit, YouTube, TikTok and Instagram, and anything you choose on any other
 site, so you can keep using the parts of the internet you came for without being pulled into the feed.
 
+**[Get it for Firefox](https://addons.mozilla.org/firefox/addon/algorithmic-feed-blocker/)**
+
 ## Features
 
 ### Blocks the feeds, keeps the rest
@@ -43,7 +45,7 @@ site, so you can keep using the parts of the internet you came for without being
 
 ## Install
 
-Install **Algorithmic Feed Blocker** from addons.mozilla.org, on desktop or Android.
+Install it from **[addons.mozilla.org](https://addons.mozilla.org/firefox/addon/algorithmic-feed-blocker/)**, on desktop or Android.
 
 To run it from source instead (needs [Nix](https://nixos.org), or Node 24+ with `typescript`, `esbuild` and
 `web-ext`):
