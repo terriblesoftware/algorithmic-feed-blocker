@@ -132,7 +132,8 @@ body.manager { background: var(--bg); }
 .editor input:not([type]), .editor textarea { background: var(--surface); }
 .target { padding: 6px 0 8px; border-bottom: 1px dashed var(--line); }
 .target-main { display: flex; gap: 8px; align-items: center; }
-.count { display: block; margin-top: 3px; }
+/* Room for the count before it arrives, so the form doesn't move when it does. */
+.count { display: block; margin-top: 3px; min-height: 1lh; }
 .count.ok { color: var(--ok); }
 .count.bad { color: var(--danger); }
 details { margin-top: 4px; }
@@ -170,6 +171,7 @@ summary { cursor: pointer; color: var(--muted); padding: 2px 0; }
   .content { padding: 18px 16px 40px; }
   .page-header { flex-wrap: wrap; }
   .help-toc { columns: 1; }
+  .count { min-height: 2lh; }
   /* 16px keeps Firefox from zooming in when a field is focused. */
   input:not([type]), input[type="number"], textarea, .mono:is(input, textarea) { font-size: 16px; }
 }
