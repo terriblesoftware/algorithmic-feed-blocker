@@ -42,7 +42,7 @@ declare const browser: {
   };
   runtime: {
     getURL(path: string): string;
-    getManifest(): { content_scripts?: { matches: string[] }[] };
+    getManifest(): { version: string; content_scripts?: { matches: string[] }[] };
     onStartup: Listener<[]>;
     onInstalled: Listener<[unknown]>;
     onMessage: Listener<[message: unknown, sender: unknown]> & {

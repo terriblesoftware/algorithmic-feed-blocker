@@ -103,6 +103,7 @@ body.manager { background: var(--bg); }
 .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-link.add { color: var(--accent); }
 .nav-link.source { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.nav-link.version { padding-top: 0; color: var(--muted); font-size: 12px; }
 .help-toc { columns: 2; padding-left: 18px; margin: 8px 0 0; }
 .help pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 12px; }
 .content { padding: 28px 36px 60px; max-width: 760px; }

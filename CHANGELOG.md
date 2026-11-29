@@ -1,0 +1,28 @@
+# Changelog
+
+## 1.0.0
+
+A complete rewrite.
+
+### Blocking
+- Blocking is now one stylesheet in place before the page is drawn, replacing the old selector engine. Feeds don't
+  flash on load or while single-page sites switch pages, and nothing polls.
+- Muting works from inside the page, so hidden, off-screen and detached players and Web Audio stay silent.
+- YouTube: separate switches for the Home feed, Subscriptions (optional), related videos, end screens and Shorts.
+  Blocked feeds disappear from the menu too, and Shorts open in the regular player by default.
+- Reddit: the front-page sidebar is blocked as well.
+- Twitter/X: rules rebuilt for X's anonymized markup, with fallbacks that block the entire Home or Explore page.
+- TikTok: new Friends and Short dramas switches, and blocked feeds disappear from the menu without leaving gaps. The
+  Following accounts list goes with the Following feed.
+
+### Control
+- The toolbar popup opens on the site you're on, with a switch for each feature.
+- A new settings page lists every site and rule, built-in or yours, with an editor that shows live match counts
+  from your open tab. Built-in rules and site addresses can be edited and reset.
+- Block things on any website: add your own sites, and make rules with the element picker or by hand.
+- Exceptions per site, e.g. `*.reddit.com` except `old.reddit.com`.
+- Import and export of sites, rules and edits.
+- A Help page with a quick start, the rule format and recipes.
+
+### Under the hood
+- Manifest V3, written in TypeScript, with built-in and user rules sharing one plain-data format.

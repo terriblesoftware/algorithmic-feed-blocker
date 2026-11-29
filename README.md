@@ -79,7 +79,7 @@ extension (and uBlock Origin) instead. The apps have no way to hide their feeds,
 | `npm run pack` | Zip for addons.mozilla.org |
 
 Contributions are welcome, especially fixes for rules a site has broken. [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, [AGENTS.md](AGENTS.md) has the conventions
-(for people and for coding agents alike) and [ROADMAP.md](ROADMAP.md) the open ideas.
+(for people and for coding agents alike) and [ROADMAP.md](ROADMAP.md) the open ideas. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## A note on how this was made
 

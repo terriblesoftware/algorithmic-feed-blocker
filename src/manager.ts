@@ -20,6 +20,7 @@ type State = { s: Settings; route: Route; draft: Draft | null; granted: Record<s
 let state: State;
 
 const SOURCE = "https://github.com/terriblesoftware/algorithmic-feed-blocker";
+const VERSION = browser.runtime.getManifest().version;
 
 // ---------- routing ----------
 
@@ -92,7 +93,8 @@ const nav = () => {
     link("general", "General", r.page === "general"),
     link("io", "Import / Export", r.page === "io"),
     link("help", "Help", r.page === "help"),
-    h("a", { className: "nav-link source", href: SOURCE, target: "_blank", rel: "noopener" }, "Source code ↗")
+    h("a", { className: "nav-link source", href: SOURCE, target: "_blank", rel: "noopener" }, "Source code ↗"),
+    h("a", { className: "nav-link version", href: "#help/about" }, `Version ${VERSION}`)
   );
 };
 
@@ -712,8 +714,9 @@ const ioPage = (): Child[] => {
 // ---------- help ----------
 
 const helpPage = (): Child[] => {
-  const template = document.getElementById("help") as HTMLTemplateElement;
-  return [template.content.cloneNode(true)];
+  const help = (document.getElementById("help") as HTMLTemplateElement).content.cloneNode(true) as DocumentFragment;
+  for (const el of help.querySelectorAll(".version")) el.textContent = VERSION;
+  return [help];
 };
 
 // ---------- start ----------
