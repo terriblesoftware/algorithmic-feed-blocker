@@ -247,7 +247,7 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
             if (Number.isInteger(n) && n >= 1 && n <= 10) t.up = n;
             else delete t.up;
           }, { type: "number", min: "0", max: "10", placeholder: "0" }),
-          "Levels above the match, e.g. 2 hides the match's grandparent. The text options still check the match itself."
+          "Levels above the match; 2 hides (or removes) its grandparent. Text options still check the match itself."
         ),
         check("andAfter", "Also hide everything after it"),
         h(

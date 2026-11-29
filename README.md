@@ -20,7 +20,7 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **Reddit**: front-page feeds, sorting and sidebar, Home/Popular/All and games navigation.
 - **YouTube** (desktop + m.): home feed, subscriptions feed (opt-in), related videos, end screens, Shorts (shelves, tabs, player).
 - **Any other site** you add, with your own rules (Firefox asks for access to that site when you add it).
-- **TikTok**: For You, Following, Explore, Discover, Live; media is muted on these pages.
+- **TikTok**: For You, Following (and the Following accounts list), Friends, Short dramas, Explore, Discover, Live, each with its sidebar link; media is muted on these pages.
 - **Instagram** (lightly tested): home feed, Reels, Explore.
 
 ## Rules

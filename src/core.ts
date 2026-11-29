@@ -39,7 +39,7 @@ export const needsJs = (t: Target): boolean => !!(t.text || t.notText || t.actio
 const hide = (selector: string) => `${selector} { display: none !important; }`;
 
 // The ancestor `levels` up from elements matching `selector`.
-export const parentOf = (selector: string, levels = 1): string => `:has(> ${"* > ".repeat(levels - 1)}:is(${selector}))`;
+const parentOf = (selector: string, levels = 1): string => `:has(> ${"* > ".repeat(levels - 1)}:is(${selector}))`;
 
 const targetCss = (t: Target): string => {
   const s = t.up ? parentOf(t.css, t.up) : t.css;

@@ -19,9 +19,11 @@ const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
       <h2 data-expect="hide"><div><a data-e2e="nav-explore">Explore</a></div></h2>
       <h2 data-expect="hide"><div><a data-e2e="nav-following">Following</a></div></h2>
       <h2 data-expect="hide"><div><div><a data-e2e="nav-live">LIVE</a></div></div></h2>
-      <h2 data-expect="show"><div><a data-e2e="nav-friends">Friends</a></div></h2>
-      <a data-e2e="nav-foryou" data-expect="hide">collapsed sidebar</a>
-      <div class="css-1dz548d-7937d88b--DivUserContainer e3ll3zf0" data-expect="hide"><p>Following accounts</p><div><ul class="css-bcb9b7-7937d88b--UlAccountList e5akhhj4"></ul></div></div>
+      <h2 data-expect="hide"><div><a data-e2e="nav-friends">Friends</a></div></h2>
+      <h2 data-expect="hide"><div><a data-e2e="nav-short-drama">Short dramas</a></div></h2>
+      <h2 data-expect="show"><div><a data-e2e="nav-profile">Profile</a></div></h2>
+      <div data-e2e="short-drama-page" data-expect="hide"></div>
+      <div data-expect="hide"><div><p data-e2e="following-accounts">Following accounts</p></div><div><ul></ul></div></div>
     </div>
     <div id="column-list-container" data-expect="hide"></div><div data-expect="hide">next</div><div data-expect="show">after</div>
     <div id="main-content-homepage_follow"><div class="css-z-DivOneColSkeletonCard" data-expect="hide"></div><div data-expect="show"></div></div>`],
@@ -41,7 +43,8 @@ const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
     </div></div>
     <div data-expect="hide"><div><span data-e2e="live-side-nav-channel"></span></div></div>`],
   ["x", "/explore", `
-    <div><div data-expect="hide">Explore Trending News Sports</div><section data-expect="show"><h2 class="sr-only">Explore</h2>(hidden by the JS pass, not CSS)</section></div>
+    <div><div data-expect="hide"><a href="/explore/tabs/trending">Trending</a></div><section data-expect="show"><h2 class="sr-only">Explore</h2>(hidden by the JS pass, not CSS)</section></div>
+    <div><div data-expect="show">For you / Following tabs</div><section data-expect="show"><h2 class="sr-only">Your Home Timeline</h2></section></div>
     <div><div data-expect="show">search</div><div data-expect="show">no heading</div></div>`],
   ["x", "/home", `
     <main data-expect="hide">feed</main><nav><a aria-label="Home" data-expect="hide">Home</a></nav>

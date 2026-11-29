@@ -1,6 +1,5 @@
 // Built-in sites and rules, as plain data. The helpers below only build
 // selector strings; the result is the same JSON shape users write by hand.
-import { parentOf } from "./core.ts";
 import type { Rule, Site, Target } from "./types.ts";
 
 export const sites: Site[] = [
@@ -10,14 +9,14 @@ export const sites: Site[] = [
     id: "x",
     name: "Twitter (X)",
     hosts: ["x.com", "*.x.com", "twitter.com", "*.twitter.com"],
-    note: "X hides its page structure behind random names, so these rules find things by their English headings. They may not work if X is set to another language."
+    note: "X uses anonymized identifiers, so these rules match English heading text and may not work in other languages."
   },
   { id: "tiktok", name: "TikTok", hosts: ["*.tiktok.com"] },
   {
     id: "instagram",
     name: "Instagram",
     hosts: ["*.instagram.com"],
-    note: "Instagram support hasn't been tested much and may hide too much or too little."
+    note: "Instagram rules have not been thoroughly tested by the developer and may be inaccurate."
   }
 ];
 
@@ -41,11 +40,8 @@ const tiktokFeed: Target[] = css(
   `#app ${classEnds("DivOpenTikTokButtonWrapper")}`
 );
 
-// A sidebar link, hidden on every page together with its wrapper, so the menu closes up.
-const tiktokNav = (name: string): Target => ({
-  css: `#app :is(h2:has([data-e2e="nav-${name}"]), [data-e2e="nav-${name}"])`,
-  paths: ["*"]
-});
+// A sidebar link, hidden on every page together with its wrappers (the <h2>), so the menu closes up.
+const tiktokNav = (name: string, up = 2): Target => ({ css: `[data-e2e="nav-${name}"]`, up, paths: ["*"] });
 
 const redditFront = ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**", "/r/popular/**"];
 
@@ -61,7 +57,8 @@ export const rules: Rule[] = [
     site: "x",
     paths: ["/", "/home"],
     message: "Timeline blocked.",
-    targets: [{ css: "h2.sr-only", text: "Your Home Timeline", up: 1 }]
+    // The headings only exist on their own page, so these apply everywhere (no flash while X swaps pages).
+    targets: [{ css: "h2.sr-only", text: "Your Home Timeline", up: 1, paths: ["*"] }]
   },
   {
     id: "x.explore",
@@ -70,7 +67,10 @@ export const rules: Rule[] = [
     site: "x",
     paths: ["/explore/**"],
     message: "Explore blocked.",
-    targets: [{ css: "h2.sr-only", text: "Explore", up: 1 }, { css: ":has(+ section > h2.sr-only)" }]
+    targets: [
+      { css: "h2.sr-only", text: "Explore", up: 1, paths: ["*"] },
+      { css: `:has(+ section > h2.sr-only):has(a[href^="/explore/tabs/"])`, paths: ["*"] }
+    ]
   },
   {
     id: "x.homepage",
@@ -154,8 +154,8 @@ export const rules: Rule[] = [
     paths: ["*"],
     targets: [
       { css: `[noun="games_drawer"], [noun="games_drawer"] + *` },
-      { css: parentOf("#popular-posts, #all-posts, #home-posts") },
-      { css: parentOf("#popular-posts, #all-posts"), shadow: "left-nav-top-section" }
+      { css: "#popular-posts, #all-posts, #home-posts", up: 1 },
+      { css: "#popular-posts, #all-posts", up: 1, shadow: "left-nav-top-section" }
     ]
   },
   // YouTube
@@ -173,7 +173,7 @@ export const rules: Rule[] = [
         css: `:is(#home-page-skeleton, :is(ytd-browse, ytd-two-column-browse-results-renderer)[page-subtype="home"])`,
         paths: ["*"]
       },
-      { css: parentOf(`[tab-identifier="FEwhat_to_watch"]`) }
+      { css: `[tab-identifier="FEwhat_to_watch"]`, up: 1 }
     ]
   },
   {
@@ -216,12 +216,14 @@ export const rules: Rule[] = [
     site: "youtube",
     paths: ["*"],
     special: "shorts",
-    targets: css(
-      parentOf(".pivot-shorts"),
-      `:is([aria-label="Shorts"], [title="Shorts"], yt-tab-shape[tab-title="Shorts"])`,
-      `:is(ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts])`,
-      `:is(grid-shelf-view-model, ytd-rich-section-renderer, ytd-video-renderer, ytd-rich-item-renderer):has(a[href^="/shorts/"])`
-    )
+    targets: [
+      { css: ".pivot-shorts", up: 1 },
+      ...css(
+        `:is([aria-label="Shorts"], [title="Shorts"], yt-tab-shape[tab-title="Shorts"])`,
+        `:is(ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts])`,
+        `:is(grid-shelf-view-model, ytd-rich-section-renderer, ytd-video-renderer, ytd-rich-item-renderer):has(a[href^="/shorts/"])`
+      )
+    ]
   },
   // TikTok
   {
@@ -244,8 +246,27 @@ export const rules: Rule[] = [
       ...tiktokFeed,
       tiktokNav("following"),
       // "Following accounts" in the sidebar.
-      { css: parentOf(classEnds("UlAccountList"), 2), paths: ["*"] }
+      { css: `[data-e2e="following-accounts"]`, up: 2, paths: ["*"] }
     ]
+  },
+  {
+    id: "tiktok.friends",
+    label: "Friends feed",
+    site: "tiktok",
+    paths: ["/friends/**"],
+    message: "Friends blocked.",
+    mute: true,
+    targets: [...tiktokFeed, tiktokNav("friends")]
+  },
+  {
+    id: "tiktok.shortdrama",
+    label: "Short dramas",
+    hint: "The short drama library and series",
+    site: "tiktok",
+    paths: ["/shortdrama/**"],
+    message: "Short dramas blocked.",
+    mute: true,
+    targets: [{ css: `[data-e2e="short-drama-page"]`, paths: ["*"] }, tiktokNav("short-drama")]
   },
   {
     id: "tiktok.explore",
@@ -277,11 +298,12 @@ export const rules: Rule[] = [
     paths: ["/live/**"],
     message: "Live blocked.",
     mute: true,
-    targets: css(
-      `#tiktok-live-main-container-id > .bg-UIPageFlat1 > :nth-child(2) > :first-child > :not(button)`,
-      parentOf(`[data-e2e="live-side-nav-channel"]`, 2),
-      parentOf(`[data-e2e="LivePage-GetCoin"]`)
-    ).concat(tiktokNav("live"))
+    targets: [
+      ...css(`#tiktok-live-main-container-id > .bg-UIPageFlat1 > :nth-child(2) > :first-child > :not(button)`),
+      { css: `[data-e2e="live-side-nav-channel"]`, up: 2 },
+      { css: `[data-e2e="LivePage-GetCoin"]`, up: 1 },
+      tiktokNav("live", 3) // one wrapper more than the others
+    ]
   },
   // Instagram
   {
