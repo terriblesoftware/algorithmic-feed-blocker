@@ -1,14 +1,13 @@
 # Algorithmic Feed Blocker
 
-A minimal, efficient and powerful open-source Firefox extension that removes algorithmic feeds (For You,
-recommended, Shorts) from Twitter/X, Reddit, YouTube, TikTok and Instagram, and anything you choose on any other
-site, so you can keep using the parts of the internet you came for without being pulled into the feed.
+A minimal, efficient, powerful, and customizable open-source Firefox extension that removes algorithmic feeds (For You,
+recommended, shorts) from Twitter/X, Reddit, YouTube, TikTok and Instagram, with support for custom site rules, so you can preserve your sanity while browsing the internet.
 
-**[Get it for Firefox](https://addons.mozilla.org/firefox/addon/algorithmic-feed-blocker/)**
+**[Get Algorithmic Feed Blocker for Firefox](https://addons.mozilla.org/firefox/addon/algorithmic-feed-blocker/)**
 
 ## Features
 
-### Blocks the feeds, keeps the rest
+### Blocks Algorithmic Feeds (obviously)
 - **YouTube**: homepage recommendations, related videos beside and below the player, end screens, and Shorts
   everywhere (shelves, tabs and menu). Shorts links open in the regular player, or ask each time, or go home.
   The Subscriptions feed can be blocked too.
