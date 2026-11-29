@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Algorithmic Feed Blocker",
   "version": "0.3.0",
-  "description": "Minimal blocker that hides algorithmic feeds (For You, recommended, timelines) on X/Twitter, Reddit, YouTube, TikTok, and Instagram.",
+  "description": "Hides algorithmic feeds (For You, recommended, timelines) on YouTube, Reddit, Twitter (X), TikTok and Instagram, and anything you pick on other sites.",
+  "homepage_url": "https://github.com/terriblesoftware/algorithmic-feed-blocker",
   "permissions": [
     "storage",
     "activeTab",

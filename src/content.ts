@@ -1,7 +1,7 @@
 // Content script: turns the pure `plan` into effects on the page.
 // Most blocking is a stylesheet in place before first paint; the MutationObserver
 // only detects navigation and runs the few targets that need JS.
-import { HIDDEN_ATTR, baseCss, normalizePath, plan as makePlan, siteFor } from "./core.ts";
+import { HIDDEN_ATTR, baseCss, isTarget, normalizePath, plan as makePlan, siteFor } from "./core.ts";
 import { allRules, allSites, defaults, load, watch } from "./settings.ts";
 import { startPicker } from "./picker.ts";
 import { shorts } from "./shorts.ts";
@@ -35,6 +35,22 @@ const ancestor = (el: Element, levels: number): Element | null => {
   let e: Element | null = el;
   for (let i = 0; i < levels && e; i++) e = e.parentElement;
   return e;
+};
+
+// The elements a target acts on, in its pipeline order: find matches (inside
+// shadow roots), keep those whose text fits, then step `up` to an ancestor.
+const resolve = (t: Target): Element[] => {
+  const found = (t.shadow ? shadowRoots(t.shadow) : [document])
+    .flatMap((scope) => queryAll(scope, t.css))
+    .filter((match) => textOk(match, t))
+    .flatMap((match) => ancestor(match, t.up ?? 0) ?? []);
+  return [...new Set(found)];
+};
+
+const following = (el: Element): Element[] => {
+  const out: Element[] = [];
+  for (let e = el.nextElementSibling; e; e = e.nextElementSibling) out.push(e);
+  return out;
 };
 
 const start = (site: Site) => {
@@ -75,14 +91,11 @@ const start = (site: Site) => {
     }
     let hits = 0;
     for (const t of p.js) {
-      for (const scope of t.shadow ? shadowRoots(t.shadow) : [document]) {
-        for (const match of queryAll(scope, t.css)) {
-          const el = ancestor(match, t.up ?? 0);
-          if (!el || el.hasAttribute(HIDDEN_ATTR) || !textOk(match, t)) continue;
-          hits += 1;
-          if (t.action === "remove") el.remove();
-          else el.setAttribute(HIDDEN_ATTR, t.andAfter ? "after" : "");
-        }
+      for (const el of resolve(t)) {
+        if (el.hasAttribute(HIDDEN_ATTR)) continue;
+        hits += 1;
+        if (t.action === "remove") for (const e of [...(t.andAfter ? following(el) : []), el]) e.remove();
+        else el.setAttribute(HIDDEN_ATTR, t.andAfter ? "after" : "");
       }
     }
     if (hits) log("js targets hit", hits);
@@ -106,11 +119,13 @@ const start = (site: Site) => {
     sync(true);
   };
 
-  // Requests from the manager page (match counts) and the popup (element picker).
+  // Requests from the manager (match counts, picker) and the popup (picker).
   browser.runtime.onMessage.addListener((message) => {
-    const m = message as { type?: string; selectors?: unknown };
-    if (m.type === "count" && Array.isArray(m.selectors))
-      return Promise.resolve(m.selectors.map((sel) => (typeof sel === "string" && sel ? queryAll(document, sel).length : 0)));
+    const m = message as { type?: string; targets?: unknown };
+    if (m.type === "count" && Array.isArray(m.targets)) {
+      const counts = m.targets.map((t) => (isTarget(t) ? resolve(t).length : 0));
+      return Promise.resolve({ path: normalizePath(location.pathname), counts });
+    }
     if (m.type === "pick") {
       startPicker(site);
       return Promise.resolve(true);

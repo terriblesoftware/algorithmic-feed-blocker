@@ -7,7 +7,7 @@ and a thin **content script** that applies that description.
 ## Layout
 - `static/`: `manifest.json`, `popup.html`, `manager.html` (includes the Help text), `ui.css` (copied into `dist/`).
 - `src/types.ts`: the data model (`Site`, `Rule`, `Target`, `Settings`, `Plan`).
-- `src/sites.ts`: built-in sites and rules. Small helpers (`classEnds`, `parentOf`) only build selector strings.
+- `src/sites.ts`: built-in sites and rules, in the same format users write. Small helpers (`classEnds`, `tiktokNav`) only build data.
 - `src/core.ts`: pure logic: host/path matching, `isEnabled` (toggles per id prefix, `defaultOff`), `plan`,
   `effectiveSites`/`effectiveRules` (built-ins + user sites, user rules and overrides of built-ins), validation. Unit-tested.
 - `src/suggest.ts`: pure selector suggestion for the element picker. Unit-tested.
@@ -34,6 +34,8 @@ and a thin **content script** that applies that description.
    runs JS targets (text filters, `remove`) and injects styles into matching shadow roots.
 
 ## Targets
+- A target is a pipeline: find `css` matches (inside `shadow` roots), keep those passing `text`/`notText`,
+  step `up` to an ancestor, then hide (or `remove`), optionally with every following sibling (`andAfter`).
 - Pure CSS targets (`css`, optionally `andAfter` and `up`) go into the stylesheet: zero JS cost.
 - JS targets (`text`, `notText`, `action: "remove"`) are evaluated in the MutationObserver callback, which runs
   before paint. Hidden matches get `data-afb-hidden` (or `="after"` for `andAfter`); the stylesheet hides those.
@@ -42,7 +44,8 @@ and a thin **content script** that applies that description.
   `[page-subtype="home"]`) use `*`, so they stay hidden while a single-page app is still swapping pages.
 
 ## Messages
-The content script answers `count` (match counts for the manager's editor) and `pick` (start the picker).
+The content script answers `count` (how many elements each target would act on, via the same `resolve` the
+JS pass uses, plus the tab's path) and `pick` (start the picker; sent by the popup and the manager).
 
 ## Media guard
 `page.ts` runs in the page's JS world, so its patches are the ones the site calls. While `<html>` has

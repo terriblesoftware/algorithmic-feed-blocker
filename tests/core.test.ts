@@ -108,6 +108,7 @@ test("targets split into stylesheet, shadow styles and JS", () => {
   const up: Rule = { id: "t", site: "x", paths: ["*"], targets: [{ css: "h2", up: 2 }] };
   assert.equal(plan([up], defaults, site("x.com"), "/").css, ":has(> * > :is(h2)) { display: none !important; }");
   assert.ok(!isTarget({ css: "h2", up: 0 }) && !isTarget({ css: "h2", up: 1.5 }) && isTarget({ css: "h2", up: 3 }));
+  assert.ok(!isTarget({ css: "h2", paths: ["watch"] }) && isTarget({ css: "h2", paths: ["*", "/watch/**"] }));
 });
 
 test("generated selectors are well-formed", () => {

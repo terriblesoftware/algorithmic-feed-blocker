@@ -75,7 +75,9 @@ export const plan = (rules: Rule[], settings: Settings, site: Site, path: string
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const isOptStr = (v: unknown) => v === undefined || typeof v === "string";
 const isOptBool = (v: unknown) => v === undefined || typeof v === "boolean";
-const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(isStr);
+// Page patterns are "*" or start with "/" (see matchPath).
+export const isPattern = (v: unknown): v is string => typeof v === "string" && (v === "*" || v.startsWith("/"));
+const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(isPattern);
 
 export const isTarget = (v: unknown): v is Target => {
   if (!v || typeof v !== "object") return false;

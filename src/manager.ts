@@ -1,6 +1,6 @@
 // The manager page (options page): every site and rule, built-in or yours,
 // viewable and editable as the same kind of data.
-import { isRule, isSite, matchPatterns, siteFor } from "./core.ts";
+import { isPattern, isRule, isSite, matchPath, matchPatterns, siteFor } from "./core.ts";
 import { allRules, allSites, load, save, watch } from "./settings.ts";
 import { rules as builtinRules, sites as builtinSites } from "./sites.ts";
 import { applyTheme, h, numberField, replace, ruleOn, ruleOptions, segmented, siteOn, switchRow, validSelector } from "./ui/dom.ts";
@@ -18,6 +18,8 @@ type Draft = { rule: Rule; isNew: boolean; error: string };
 type State = { s: Settings; route: Route; draft: Draft | null; granted: Record<string, boolean>; notice: string };
 
 let state: State;
+
+const SOURCE = "https://github.com/terriblesoftware/algorithmic-feed-blocker";
 
 // ---------- routing ----------
 
@@ -73,7 +75,7 @@ const nav = () => {
   return h(
     "nav",
     { className: "side", ariaLabel: "Settings sections" },
-    h("div", { className: "brand" }, "Feed Blocker"),
+    h("div", { className: "brand" }, "Algorithmic Feed Blocker"),
     h("h2", {}, "Sites"),
     ...allSites(state.s).map((site) =>
       link(
@@ -86,7 +88,8 @@ const nav = () => {
     h("h2", {}, "Settings"),
     link("general", "General", r.page === "general"),
     link("io", "Import / Export", r.page === "io"),
-    link("help", "Help", r.page === "help")
+    link("help", "Help", r.page === "help"),
+    h("a", { className: "nav-link source", href: SOURCE, target: "_blank", rel: "noopener" }, "Source code ↗")
   );
 };
 
@@ -103,7 +106,7 @@ const page = (): Child[] => {
 };
 
 const helpLink = (anchor: string, label = "?") =>
-  h("a", { className: "help-link", href: `#help/${anchor}`, title: "Help", ariaLabel: `Help: ${anchor}` }, label);
+  h("a", { className: label === "?" ? "help-link" : "", href: `#help/${anchor}`, title: "Help", ariaLabel: `Help: ${anchor}` }, label);
 
 // ---------- site page ----------
 
@@ -144,7 +147,15 @@ const sitePage = (site: Site): Child[] => {
     h(
       "div",
       { className: on ? "rules" : "rules off" },
-      rules.length === 0 && !draft && h("p", { className: "hint" }, "No rules yet. Add one, or use “Pick an element to block” from the toolbar button while on this site."),
+      rules.length === 0 &&
+        !draft &&
+        h(
+          "p",
+          { className: "hint empty-rules" },
+          "No rules yet. Open this site in a tab (reload tabs that were already open), then press ",
+          h("strong", {}, "Pick on page"),
+          " and click what you want to hide, or add a rule by hand."
+        ),
       ...rules.map((r) =>
         h(
           "div",
@@ -168,16 +179,46 @@ const sitePage = (site: Site): Child[] => {
       ),
       draft?.isNew && draft.rule.site === site.id
         ? editor(site, draft)
-        : h("button", {
-            id: "add-rule",
-            className: "link",
-            textContent: "+ Add rule",
-            onclick: () =>
-              update({}, { draft: { rule: { id: newId(site.id), site: site.id, label: "", paths: ["*"], targets: [{ css: "" }] }, isNew: true, error: "" } })
-          })
+        : h(
+            "div",
+            { className: "actions add-row" },
+            h("button", {
+              id: "add-rule",
+              className: "secondary",
+              textContent: "+ Add rule",
+              onclick: () =>
+                update({}, { draft: { rule: { id: newId(site.id), site: site.id, label: "", paths: ["*"], targets: [{ css: "" }] }, isNew: true, error: "" } })
+            }),
+            h("button", { id: "pick", className: "secondary", textContent: "Pick on page", title: "Click an element on your open tab to make a rule for it", onclick: () => void pickOnPage(site) }),
+            state.notice && h("span", { className: "hint", role: "status" }, state.notice)
+          )
     )
   ];
 };
+
+// Switches to an open tab of the site and starts the element picker there.
+const pickOnPage = async (site: Site) => {
+  const tab = (await openTabs(site))[0];
+  if (!tab) return update({}, { notice: `Open ${site.name} in a tab first.` });
+  try {
+    await browser.tabs.sendMessage(tab.id!, { type: "pick" });
+    await browser.tabs.update(tab.id!, { active: true });
+    if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
+  } catch {
+    update({}, { notice: `Reload your ${site.name} tab first.` });
+  }
+};
+
+const openTabs = async (site: Site): Promise<{ id?: number; windowId?: number }[]> => {
+  try {
+    return (await browser.tabs.query({ url: matchPatterns(site.hosts) })).filter((t) => t.id !== undefined);
+  } catch {
+    return [];
+  }
+};
+
+// Page patterns are separated by spaces, commas or new lines.
+const parsePaths = (v: string): string[] => v.split(/[\s,]+/).filter(Boolean);
 
 const badge = (r: Rule): Child => {
   if (!builtin(r.id)) return h("span", { className: "badge yours" }, "Yours");
@@ -201,15 +242,25 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
 
   const targetRow = (t: Target, i: number) => {
     const status = h("span", { id: `count-${i}`, className: "hint count" });
-    const opt = (key: "text" | "notText" | "shadow", label: string, hint: string) =>
-      field(label, input(`t${i}-${key}`, t[key] ?? "", (v) => (v ? (t[key] = v) : delete t[key])), hint);
-    const check = (key: "andAfter", label: string) =>
-      h(
-        "label",
-        { className: "check" },
-        h("input", { id: `t${i}-${key}`, type: "checkbox", checked: !!t[key], onchange: (e) => ((e.target as HTMLInputElement).checked ? (t[key] = true) : delete t[key]) }),
-        label
-      );
+    // Optional fields write into the target, or delete themselves when cleared.
+    const set = <K extends keyof Target>(key: K, value: Target[K] | undefined) => {
+      if (value === undefined) delete t[key];
+      else t[key] = value;
+      scheduleCount(site);
+    };
+    const text = (key: "text" | "notText" | "shadow", label: string, hint: string) =>
+      field(label, input(`t${i}-${key}`, t[key] ?? "", (v) => set(key, v || undefined)), hint);
+    const check = (id: string, label: string, checked: boolean, onChange: (on: boolean) => void) =>
+      h("label", { className: "check" }, h("input", { id: `t${i}-${id}`, type: "checkbox", checked, onchange: (e) => onChange((e.target as HTMLInputElement).checked) }), label);
+    const up = (v: string) => {
+      const n = Number(v);
+      set("up", Number.isInteger(n) && n >= 1 && n <= 10 ? n : undefined);
+    };
+    const pages = (v: string) => {
+      const paths = parsePaths(v);
+      set("paths", paths.length ? paths : undefined);
+    };
+
     return h(
       "div",
       { className: "target" },
@@ -228,38 +279,21 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
         "details",
         { open: !!(t.text || t.notText || t.shadow || t.andAfter || t.up || t.action || t.paths) },
         h("summary", {}, "More options ", helpLink("options")),
-        opt("text", "Only if its text contains", "Plain text, case-sensitive"),
-        opt("notText", "Skip if its text contains", "Plain text, case-sensitive"),
-        opt("shadow", "Inside the shadow root of", "Selector of the element that hosts the shadow DOM"),
-        field(
-          "Pages for this selector",
-          input(`t${i}-paths`, t.paths?.join(", ") ?? "", (v) => {
-            const paths = v.split(/[\s,]+/).filter(Boolean);
-            if (paths.length) t.paths = paths;
-            else delete t.paths;
-          }),
-          "Leave empty to use the rule's pages"
-        ),
-        field(
-          "Hide an element further up",
-          input(`t${i}-up`, t.up ? String(t.up) : "", (v) => {
-            const n = Number(v);
-            if (Number.isInteger(n) && n >= 1 && n <= 10) t.up = n;
-            else delete t.up;
-          }, { type: "number", min: "0", max: "10", placeholder: "0" }),
-          "Levels above the match; 2 hides (or removes) its grandparent. Text options still check the match itself."
-        ),
-        check("andAfter", "Also hide everything after it"),
+        // In the order they apply: where to look, which matches to keep, what to hide, and how.
         h(
-          "label",
-          { className: "check" },
-          h("input", {
-            id: `t${i}-remove`,
-            type: "checkbox",
-            checked: t.action === "remove",
-            onchange: (e) => ((e.target as HTMLInputElement).checked ? (t.action = "remove") : delete t.action)
-          }),
-          "Remove from the page instead of hiding"
+          "div",
+          { className: "options" },
+          text("shadow", "Inside the shadow root of", "Selector of the element hosting it"),
+          field("Pages for this selector", input(`t${i}-paths`, t.paths?.join(" ") ?? "", pages, { className: "mono", placeholder: "Same as the rule" }), "* keeps it hidden while the site switches pages"),
+          text("text", "Only if its text contains", "Case-sensitive"),
+          text("notText", "Skip if its text contains", "Case-sensitive"),
+          field("Go up to a parent", input(`t${i}-up`, t.up ? String(t.up) : "", up, { type: "number", min: "0", max: "10", placeholder: "0" }), "1 hides its parent, 2 its grandparent"),
+          h(
+            "div",
+            { className: "field" },
+            check("andAfter", "Also hide everything after it", !!t.andAfter, (on) => set("andAfter", on || undefined)),
+            check("remove", "Remove from the page instead of hiding", t.action === "remove", (on) => set("action", on ? "remove" : undefined))
+          )
         )
       )
     );
@@ -282,11 +316,15 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
         id: "rule-paths",
         className: "mono short",
         value: r.paths.join("\n"),
-        oninput: (e) => (r.paths = (e.target as HTMLTextAreaElement).value.split(/\s+/).filter(Boolean))
+        oninput: (e) => {
+          r.paths = parsePaths((e.target as HTMLTextAreaElement).value);
+          scheduleCount(site);
+        }
       }),
       "One per line: / is the start page, /watch/** a section, * every page"
     ),
     h("div", { className: "field-label" }, "Hide elements matching ", helpLink("selectors")),
+    h("p", { className: "hint" }, "One CSS selector per row. The count under each one is live from your open tab."),
     ...r.targets.map(targetRow),
     h("button", { type: "button", className: "link", textContent: "+ Add selector", onclick: () => { r.targets.push({ css: "" }); render(); } }),
     h(
@@ -295,7 +333,7 @@ const editor = (site: Site, draft: Draft): HTMLElement => {
       h("input", { id: "rule-mute", type: "checkbox", checked: !!r.mute, onchange: (e) => ((e.target as HTMLInputElement).checked ? (r.mute = true) : delete r.mute) }),
       "Mute videos and audio on these pages"
     ),
-    field("Notice text", input("rule-message", r.message ?? "", (v) => (r.message = v), { placeholder: "Optional, e.g. Feed blocked." }), "Shown when the notice is turned on in General"),
+    field("Notice text", input("rule-message", r.message ?? "", (v) => (r.message = v), { placeholder: "Optional, e.g. Feed blocked." }), "Shown at the top of these pages when “Show a notice” is on in General"),
     draft.error && h("p", { className: "error", role: "alert" }, draft.error),
     h(
       "div",
@@ -346,6 +384,8 @@ const saveDraft = (site: Site) => {
   const rule = cleanRule(draft.rule);
   const fail = (error: string) => update({}, { draft: { ...draft, error } });
   if (!rule.paths.length) return fail("Add at least one page pattern, or * for every page.");
+  const badPath = [...rule.paths, ...rule.targets.flatMap((t) => t.paths ?? [])].find((x) => !isPattern(x));
+  if (badPath !== undefined) return fail(`“${badPath}” isn't a page pattern. Use * or start with /, like /watch/**.`);
   if (!rule.targets.length && !builtin(rule.id)?.special) return fail("Add at least one selector.");
   const bad = rule.targets.flatMap((t) => [t.css, ...(t.shadow ? [t.shadow] : [])]).find((sel) => !validSelector(sel));
   if (bad !== undefined) return fail(`“${bad}” isn't a valid CSS selector.`);
@@ -393,7 +433,8 @@ const scheduleCount = (site: Site) => {
 };
 
 const countMatches = async (site: Site) => {
-  const targets = state.draft?.rule.targets ?? [];
+  const rule = state.draft?.rule;
+  const targets = rule?.targets ?? [];
   const label = (i: number, text: string, kind = "") => {
     const el = document.getElementById(`count-${i}`);
     if (el) {
@@ -401,23 +442,23 @@ const countMatches = async (site: Site) => {
       el.className = `hint count ${kind}`;
     }
   };
-  const valid = targets.map((t) => !t.css.trim() || validSelector(t.css));
-  valid.forEach((ok, i) => !ok && label(i, "Not a valid CSS selector", "bad"));
-  let tabs: { id?: number }[] = [];
+  const valid = targets.map((t) => !!t.css.trim() && validSelector(t.css) && (!t.shadow || validSelector(t.shadow)));
+  targets.forEach((t, i) => t.css.trim() && !valid[i] && label(i, "Not a valid CSS selector", "bad"));
+  const each = (text: string) => targets.forEach((_, i) => valid[i] && label(i, text));
+  const tab = (await openTabs(site))[0];
+  if (!tab) return each(`Open ${site.name} in a tab to see what this matches`);
   try {
-    tabs = await browser.tabs.query({ url: matchPatterns(site.hosts) });
-  } catch {}
-  const tab = tabs.find((t) => t.id !== undefined);
-  if (!tab) {
-    targets.forEach((t, i) => valid[i] && t.css.trim() && label(i, `Open ${site.name} in a tab to see what this matches`));
-    return;
-  }
-  try {
-    const selectors = targets.map((t, j) => (valid[j] ? t.css : ""));
-    const counts = (await browser.tabs.sendMessage(tab.id!, { type: "count", selectors })) as number[];
-    counts.forEach((n, j) => selectors[j]?.trim() && label(j, `Matches ${n} element${n === 1 ? "" : "s"} on your open ${site.name} tab`, n ? "ok" : ""));
+    const sent = targets.map((t, i) => (valid[i] ? t : { css: ":not(*)" }));
+    const { path, counts } = (await browser.tabs.sendMessage(tab.id!, { type: "count", targets: sent })) as { path: string; counts: number[] };
+    const offPage = (t: Target) => !(t.paths ?? rule?.paths ?? []).some((g) => matchPath(g, path));
+    counts.forEach((n, i) => {
+      const t = targets[i]!;
+      if (!valid[i]) return;
+      const where = `on your open tab (${path})`;
+      label(i, `Matches ${n} element${n === 1 ? "" : "s"} ${where}${offPage(t) ? " · not one of this rule's pages" : ""}`, n ? "ok" : "");
+    });
   } catch {
-    targets.forEach((t, j) => valid[j] && t.css.trim() && label(j, `Reload your ${site.name} tab to see what this matches`));
+    each(`Reload your ${site.name} tab to see what this matches`);
   }
 };
 
@@ -581,7 +622,7 @@ const ioPage = (): Child[] => {
       "div",
       { className: "card" },
       h("p", { className: "label" }, "Export"),
-      h("p", { className: "hint" }, "Your sites, rules, edits to built-in rules, and switches."),
+      h("p", { className: "hint" }, "Your sites, rules, edits to built-in rules, and switches. ", helpLink("json", "Format")),
       h("textarea", { id: "export", className: "mono", readOnly: true, value: json }),
       h(
         "div",
@@ -589,7 +630,7 @@ const ioPage = (): Child[] => {
         h("button", {
           textContent: "Download",
           onclick: () => {
-            const a = h("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "feed-blocker-rules.json" });
+            const a = h("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "algorithmic-feed-blocker.json" });
             a.click();
             URL.revokeObjectURL(a.href);
           }
@@ -604,7 +645,24 @@ const ioPage = (): Child[] => {
       h("p", { className: "hint" }, "Adds to what you have; entries with the same id are replaced. Invalid entries are skipped."),
       input,
       result,
-      h("div", { className: "actions" }, h("button", { textContent: "Import", onclick: doImport }))
+      h(
+        "div",
+        { className: "actions" },
+        h("button", { textContent: "Import", onclick: doImport }),
+        h(
+          "label",
+          { className: "secondary file-button" },
+          "Open file…",
+          h("input", {
+            type: "file",
+            accept: "application/json,.json",
+            onchange: (e) => {
+              const file = (e.target as HTMLInputElement).files?.[0];
+              if (file) void file.text().then((text) => (input.value = text));
+            }
+          })
+        )
+      )
     )
   ];
 };

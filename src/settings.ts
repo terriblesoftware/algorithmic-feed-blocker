@@ -12,7 +12,7 @@ export const defaults: Settings = {
   noticeSec: 5,
   theme: "system",
   debug: false,
-  shortsMode: "prompt",
+  shortsMode: "watch",
   shortsPromptSec: 8
 };
 

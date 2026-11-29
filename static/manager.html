@@ -12,22 +12,46 @@
   <template id="help">
     <article class="help">
       <h1>Help</h1>
+      <ul class="help-toc">
+        <li><a href="#help/overview">How blocking works</a></li>
+        <li><a href="#help/quickstart">Block something new</a></li>
+        <li><a href="#help/sites">Sites and addresses</a></li>
+        <li><a href="#help/rules">Rules</a></li>
+        <li><a href="#help/pages">Pages</a></li>
+        <li><a href="#help/selectors">Selectors</a></li>
+        <li><a href="#help/options">More options per selector</a></li>
+        <li><a href="#help/recipes">Recipes</a></li>
+        <li><a href="#help/json">Import, export and the rule format</a></li>
+        <li><a href="#help/troubleshooting">Troubleshooting</a></li>
+        <li><a href="#help/about">About</a></li>
+      </ul>
 
       <section id="help-overview">
         <h2>How blocking works</h2>
         <p>
-          Every site has a list of <strong>rules</strong>. A rule says <em>on which pages</em> it applies and
-          <em>which elements</em> to hide, using CSS selectors. Rules are turned into a stylesheet that is in place
-          before the page is drawn, so blocked things never flash on screen.
+          Every <strong>site</strong> has a list of <strong>rules</strong>. A rule says on which <em>pages</em> it
+          applies and which <em>elements</em> to hide, described with CSS selectors. All active rules become one
+          stylesheet that is in place before the page is drawn, so blocked things don't flash on screen.
         </p>
         <p>
-          Built-in rules and your own rules work exactly the same way. You can switch any of them off, edit them
-          (built-in rules can always be reset to their default), or add new ones.
+          Switches work top-down: a site's switch turns all its rules on or off, and each rule has its own switch.
+          Built-in rules and your own rules are the same kind of data. You can switch off, edit or duplicate any rule.
+          Edited built-in rules are marked <em>Modified</em> and can be reset to their default; rules you made are marked
+          <em>Yours</em>.
         </p>
-        <p>
-          The quickest way to make a rule is <strong>Pick an element to block</strong> in the toolbar popup: click the
-          thing you don't want to see, adjust, and press Block. Use this page to fine-tune rules afterwards.
-        </p>
+        <p>The toolbar popup shows the switches for the site you're on. Everything else is on this page.</p>
+      </section>
+
+      <section id="help-quickstart">
+        <h2>Block something new</h2>
+        <ol>
+          <li>Open the site in a tab. If it isn't listed under Sites, use <strong>+ Add site</strong> first, then reload the tab.</li>
+          <li>Press <strong>Pick on page</strong> on the site's page here, or <strong>Pick an element to block</strong> in the toolbar popup.</li>
+          <li>Click the thing you want gone. Red outlines show everything the suggested selector hides.
+            Use <strong>Broader</strong>/<strong>Narrower</strong> until it's right, choose <em>This page</em> or the whole site, and press <strong>Block</strong>.</li>
+          <li>The new rule appears under the site here. Press <strong>Edit</strong> to rename or fine-tune it.</li>
+        </ol>
+        <p>To write a rule by hand instead, press <strong>+ Add rule</strong>. The sections below explain each field.</p>
       </section>
 
       <section id="help-sites">
@@ -38,35 +62,56 @@
           <code>www.example.com</code> or <code>m.example.com</code>.
         </p>
         <p>
-          When you add a site, Firefox asks you to allow the extension to access it. The extension only reads the page
-          to hide things; it never sends anything anywhere. Deleting a site gives that access back.
+          When you add a site, Firefox asks you to allow the extension to access it. The extension only reads pages to
+          hide things and never sends anything anywhere. Deleting a site gives that access back. Tabs that were already
+          open need a reload before blocking starts.
         </p>
+      </section>
+
+      <section id="help-rules">
+        <h2>Rules</h2>
+        <dl>
+          <dt>Name and description</dt>
+          <dd>What the switch is called, here and in the popup.</dd>
+          <dt>Pages</dt>
+          <dd>Where the rule applies; see <a href="#help/pages">Pages</a>.</dd>
+          <dt>Hide elements matching</dt>
+          <dd>One or more selectors. Each has its own options; see <a href="#help/selectors">Selectors</a> and <a href="#help/options">More options</a>.
+            The line under each selector counts what it hides on your open tab right now (with all its options applied) and warns when that tab isn't one of the rule's pages.</dd>
+          <dt>Mute videos and audio on these pages</dt>
+          <dd>While you're on one of the rule's pages, nothing on the page can play sound or video, including players that are hidden or haven't been added to the page yet.</dd>
+          <dt>Notice text</dt>
+          <dd>A short message shown at the top of the rule's pages, if <em>Show a notice when blocking</em> is on in General.</dd>
+        </dl>
+        <p>Some built-in rules have extra behaviour that isn't a selector, like the YouTube Shorts redirect. It stays when you edit the rule.</p>
       </section>
 
       <section id="help-pages">
         <h2>Pages</h2>
-        <p>Pages are matched against the part of the address after the domain, without <code>?query</code> or <code>#hash</code>:</p>
+        <p>
+          Patterns are matched against the part of the address after the domain, without <code>?query</code> or <code>#hash</code>.
+          Separate several with new lines, spaces or commas.
+        </p>
         <table>
           <tr><th>Pattern</th><th>Matches</th><th>Example</th></tr>
           <tr><td><code>*</code></td><td>every page</td><td>sidebars, menus</td></tr>
           <tr><td><code>/</code></td><td>only the start page</td><td>a home feed</td></tr>
-          <tr><td><code>/home</code></td><td>exactly that page</td><td><code>/home</code>, not <code>/home/x</code></td></tr>
+          <tr><td><code>/home</code></td><td>exactly that page (a trailing <code>/</code> doesn't matter)</td><td><code>/home</code>, not <code>/home/x</code></td></tr>
           <tr><td><code>/watch/**</code></td><td>a page and everything below it</td><td><code>/watch</code>, <code>/watch/abc</code></td></tr>
           <tr><td><code>/*/status/*</code></td><td>one path segment per <code>*</code></td><td><code>/jack/status/20</code></td></tr>
         </table>
         <p>
-          A single selector can use its own pages (<em>More options → Pages for this selector</em>). Use
-          <code>*</code> there for things that only exist on one page anyway, so they stay hidden while the site
-          is switching pages.
+          A single selector can have its own pages (<em>More options → Pages for this selector</em>). Use <code>*</code>
+          there for things that only exist on one page anyway. Sites that switch pages without reloading often keep the
+          old page on screen for a moment; a selector that applies everywhere keeps it hidden during that moment.
         </p>
       </section>
 
       <section id="help-selectors">
         <h2>Selectors</h2>
         <p>
-          A selector describes which elements to hide. The easiest way to find one: right-click the thing on the page →
-          <em>Inspect</em>, look at the highlighted element's tag and attributes, and pick something stable.
-          The "Matches N elements" line under each selector counts matches on your open tab as you type.
+          A selector describes which elements to hide. To find one yourself: right-click the thing on the page →
+          <em>Inspect</em>, look at the highlighted element and its parents, and pick something that looks stable.
         </p>
         <table>
           <tr><th>Selector</th><th>Hides</th></tr>
@@ -78,45 +123,106 @@
           <tr><td><code>[class$="DivNavTab"]</code></td><td>generated class names like <code>css-1x2y-DivNavTab</code>, by their stable end</td></tr>
           <tr><td><code>main article</code></td><td><code>article</code>s anywhere inside <code>main</code></td></tr>
           <tr><td><code>main &gt; div</code></td><td>only direct children</td></tr>
-          <tr><td><code>:has(&gt; #popular-posts)</code></td><td>the parent of <code>#popular-posts</code></td></tr>
           <tr><td><code>div:has(a[href^="/shorts/"])</code></td><td>divs that contain a Shorts link</td></tr>
+          <tr><td><code>:has(+ section)</code></td><td>the element right before a <code>section</code></td></tr>
+          <tr><td><code>h2 ~ *</code></td><td>everything after an <code>h2</code> in the same container</td></tr>
           <tr><td><code>main &gt; :not(nav)</code></td><td>everything in <code>main</code> except the nav (“keep only”)</td></tr>
           <tr><td><code>#a, #b</code></td><td>either of them</td></tr>
         </table>
         <p>
-          Prefer ids, <code>data-*</code>/<code>aria-*</code> attributes and readable class names: they change less often
-          than positions like <code>:nth-child(2)</code>.
+          Prefer ids, test attributes (<code>data-testid</code>, <code>data-e2e</code>), <code>aria-*</code> attributes and
+          readable class names. They change less often than positions like <code>:nth-child(2)</code> or random-looking classes.
+          <code>aria-label</code> and text are translated, so they only work in one language.
         </p>
       </section>
 
       <section id="help-options">
         <h2>More options per selector</h2>
+        <p>The options apply in this order: where to look, which matches to keep, which element to hide, and how.</p>
         <dl>
-          <dt>Only if its text contains / Skip if its text contains</dt>
-          <dd>Filters matches by their visible text, e.g. skip a section containing “Probable spam”.</dd>
           <dt>Inside the shadow root of</dt>
-          <dd>Some sites build parts of the page in “shadow DOM”, which normal selectors can't see into. Put the selector of the hosting element here (e.g. <code>left-nav-top-section</code>) and the selector above applies inside it.</dd>
+          <dd>Some sites build parts of the page in “shadow DOM”, which normal selectors can't see into. Put the selector of the hosting element here (e.g. <code>left-nav-top-section</code>) and the selector applies inside it.</dd>
           <dt>Pages for this selector</dt>
-          <dd>Overrides the rule's pages for this one selector.</dd>
-          <dt>Hide an element further up</dt>
-          <dd>Hides the element that many levels above the match instead of the match itself. Useful when only a heading is recognisable: match <code>h2</code> with text “Who to follow”, and 2 levels up hides the whole box it heads.</dd>
+          <dd>Replaces the rule's pages for this one selector; see <a href="#help/pages">Pages</a>.</dd>
+          <dt>Only if its text contains / Skip if its text contains</dt>
+          <dd>Keeps only matches whose text contains (or doesn't contain) this text. Case-sensitive.</dd>
+          <dt>Go up to a parent</dt>
+          <dd>Hides the element this many levels above the match instead of the match itself: 1 is its parent, 2 its grandparent.
+            Text options still check the match. Useful when only a small part is recognisable, like a heading: match <code>h2</code>
+            with the text “Who to follow” and go up 2 to hide the whole box.</dd>
           <dt>Also hide everything after it</dt>
-          <dd>Hides the match and all elements that follow it in the same container, e.g. everything from a “Discover more” header down.</dd>
+          <dd>Also hides all elements that follow it in the same container, e.g. everything from a “Discover more” header down.</dd>
           <dt>Remove from the page instead of hiding</dt>
-          <dd>Deletes the element instead of hiding it. Only needed in rare cases; hiding is faster and doesn't fight with the site.</dd>
-          <dt>Mute videos and audio</dt>
-          <dd>While the rule is active, the page can't play media, even from hidden or background players.</dd>
+          <dd>Deletes the element instead of hiding it. Rarely needed: hiding is faster and doesn't confuse the site.</dd>
         </dl>
+        <p>Selectors without text options or removal are pure CSS and cost nothing. The others run a small check whenever the page changes.</p>
+      </section>
+
+      <section id="help-recipes">
+        <h2>Recipes</h2>
+        <dl>
+          <dt>Hide a box that only has a recognisable heading</dt>
+          <dd>Selector <code>h2</code>, <em>Only if its text contains</em> the heading, <em>Go up to a parent</em> by 1, 2 or 3 until, after saving, the whole box is gone.</dd>
+          <dt>Hide a whole page's content but keep the menu</dt>
+          <dd>Pages: the page. Selector: the main content, e.g. <code>main</code> or <code>#content</code>. Add <em>Mute</em> if it autoplays.</dd>
+          <dt>Hide a menu link to a blocked page</dt>
+          <dd>Selector <code>a[href="/explore"]</code>, Pages for this selector <code>*</code>. Add <em>Go up</em> if the link sits in a wrapper that leaves a gap.</dd>
+          <dt>Hide the tabs right before a section</dt>
+          <dd><code>:has(+ section)</code>, narrowed with something the tabs contain: <code>:has(+ section):has(a[href^="/explore/tabs/"])</code>.</dd>
+          <dt>Keep one thing and hide everything else in a container</dt>
+          <dd><code>main &gt; :not(.keep-this)</code>.</dd>
+          <dt>Hide items in a list that mention something</dt>
+          <dd>Selector for the list items, e.g. <code>article</code>, with <em>Only if its text contains</em> the word.</dd>
+          <dt>The old page flashes after navigating</dt>
+          <dd>Set that selector's own pages to <code>*</code>, if it can only match the blocked page (see <a href="#help/pages">Pages</a>).</dd>
+        </dl>
+      </section>
+
+      <section id="help-json">
+        <h2>Import, export and the rule format</h2>
+        <p>
+          Import / Export saves your sites, your rules, your edits to built-in rules and your switches as JSON. Importing adds
+          to what you have; entries with the same id are replaced, and anything invalid is skipped. Rules use this format
+          (the id is the site's id, a dot, then anything; every field after <code>targets</code> is optional):
+        </p>
+<pre><code>{
+  "id": "example-com.trending",
+  "site": "example-com",
+  "label": "Trending box",
+  "hint": "Shown under the name",
+  "paths": ["/", "/feed/**"],
+  "targets": [
+    { "css": "h2", "text": "Trending", "up": 2 },
+    { "css": "a[href='/trending']", "paths": ["*"] }
+  ],
+  "mute": true,
+  "message": "Trending blocked."
+}</code></pre>
+        <p>
+          Target fields: <code>css</code>, <code>shadow</code>, <code>paths</code>, <code>text</code>, <code>notText</code>,
+          <code>up</code> (1–10), <code>andAfter</code> (true), <code>action</code> (<code>"remove"</code>).
+          Sites: <code>{ "id": "example-com", "name": "Example", "hosts": ["*.example.com"] }</code>.
+        </p>
       </section>
 
       <section id="help-troubleshooting">
         <h2>Troubleshooting</h2>
         <ul>
-          <li>Something stopped being blocked? Sites change their pages; edit the rule's selector, or check “Matches 0 elements”.</li>
+          <li>Something stopped being blocked? Sites change their pages. Open the rule and look at the count under each selector: “Matches 0 elements” on the right page means the selector needs updating.</li>
           <li>Turn on <strong>Debug logging</strong> in General, open the browser console on the site (F12), and look for <code>[afb]</code> lines: they show the page path and which rules are active.</li>
           <li>Too much hidden? Switch rules off one at a time from the toolbar popup to find the culprit.</li>
           <li>Built-in rule broken after your edits? Open it and press <strong>Reset to default</strong>.</li>
+          <li>Nothing happens on a site you added? Check that access is allowed on its page here, and reload its tabs.</li>
         </ul>
+      </section>
+
+      <section id="help-about">
+        <h2>About</h2>
+        <p>
+          Algorithmic Feed Blocker is open source. Report broken rules, suggest new sites or read the code at
+          <a href="https://github.com/terriblesoftware/algorithmic-feed-blocker" target="_blank" rel="noopener">github.com/terriblesoftware/algorithmic-feed-blocker</a>.
+          It makes no network requests; your settings stay in this browser.
+        </p>
       </section>
     </article>
   </template>

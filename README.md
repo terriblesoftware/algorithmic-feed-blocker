@@ -2,18 +2,20 @@
 
 Minimal Firefox extension that blocks algorithmic/recommended feeds on YouTube, Reddit, Twitter (X), TikTok and Instagram, and lets you block things on any other site too. No network calls; settings live in `browser.storage.local`.
 
+Source: https://github.com/terriblesoftware/algorithmic-feed-blocker
+
 This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for how it works and `AGENTS.md` for agent rules.
 
 ## What it does
 - **Hides feeds with one stylesheet** in place at `document_start`, before the page paints, so there is no flicker, no polling, and no fighting with the site's own page code.
 - **Mutes media** on feed routes (TikTok) from inside the page, so hidden or detached videos and WebAudio can't play.
-- **Redirects YouTube Shorts** to the homepage, to the regular player, or home with an "open in player?" prompt.
+- **Redirects YouTube Shorts** to the regular player (default), to the homepage, or asks each time.
 - **Rules are data**: built-in and your own rules are the same thing. Every site and rule has a switch, built-in rules can be edited (and reset), and you can add rules and whole new sites.
 
 ## Using it
 - **Toolbar popup**: opens on the site you're on, with a switch per feature (and options like what Shorts do). *← All sites* lists every site; on an unknown site, *Block things on this site…* adds it.
-- **Pick an element to block** (popup): click the thing you don't want, adjust with Broader/Narrower, choose this page or the whole site, press Block.
-- **Advanced settings** (manager page): every site and rule with an editor (pages, selectors, text filters, shadow DOM, mute…), live "matches N elements on your open tab" counts, add/edit sites, import/export, and a Help page explaining it all.
+- **Pick an element to block** (popup, or *Pick on page* in the manager): click the thing you don't want, adjust with Broader/Narrower, choose this page or the whole site, press Block.
+- **Advanced settings** (manager page): every site and rule with an editor (pages, selectors, text filters, shadow DOM, parents, mute…), live "matches N elements on your open tab" counts, add/edit sites, import/export (also from a file), and a Help page with recipes and the rule format.
 
 ## Supported surfaces
 - **Twitter (X)**: home timeline (For You/Following), Explore, sidebar (What's happening, Today's News, Who to follow), Premium/Grok upsells, "Discover more" under posts; off by default: the entire Home and Explore pages as a fallback. X has no stable ids or classes, so most rules find boxes by their heading text (English UI only). "Discover more" is unverified.

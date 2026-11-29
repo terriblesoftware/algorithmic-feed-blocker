@@ -32,9 +32,13 @@ declare const browser: {
     getRegisteredContentScripts(): Promise<{ id: string }[]>;
   };
   tabs: {
-    query(q: { active?: boolean; currentWindow?: boolean; url?: string[] }): Promise<{ id?: number; url?: string }[]>;
+    query(q: { active?: boolean; currentWindow?: boolean; url?: string[] }): Promise<{ id?: number; url?: string; windowId?: number }[]>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
     create(p: { url: string }): Promise<unknown>;
+    update(tabId: number, p: { active: boolean }): Promise<unknown>;
+  };
+  windows: {
+    update(windowId: number, p: { focused: boolean }): Promise<unknown>;
   };
   runtime: {
     getURL(path: string): string;
