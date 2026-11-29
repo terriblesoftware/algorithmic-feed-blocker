@@ -94,9 +94,9 @@ export const ruleOptions = (r: Rule, s: Settings, update: (patch: Partial<Settin
       "shortsMode",
       "When you open a Short",
       [
+        ["watch", "Open in regular player"],
         ["prompt", "Ask each time"],
-        ["home", "Go home"],
-        ["watch", "Open in regular player"]
+        ["home", "Go home"]
       ],
       s.shortsMode,
       (shortsMode) => update({ shortsMode })

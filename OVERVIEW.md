@@ -9,11 +9,13 @@ and a thin **content script** that applies that description.
 - `src/types.ts`: the data model (`Site`, `Rule`, `Target`, `Settings`, `Plan`).
 - `src/sites.ts`: built-in sites and rules, in the same format users write. Small helpers (`classEnds`, `tiktokNav`) only build data.
 - `src/core.ts`: pure logic: host/path matching, `isEnabled` (toggles per id prefix, `defaultOff`), `plan`,
-  `effectiveSites`/`effectiveRules` (built-ins + user sites, user rules and overrides of built-ins), validation. Unit-tested.
+  `effectiveSites`/`effectiveRules` (built-ins with the user's `siteOverrides`/`overrides` applied, plus user sites and
+  rules), site `exclude` lists, address coverage (`covers`/`uncovered`), validation. Unit-tested.
 - `src/suggest.ts`: pure selector suggestion for the element picker. Unit-tested.
 - `src/settings.ts`: defaults, load/save/watch (`storage.local.get(defaults)` fills in defaults), `allSites`/`allRules`.
-- `src/background.ts`: registers content scripts for user-added sites once Firefox grants their hosts
-  (`optional_host_permissions` + `scripting.registerContentScripts`); built-in sites are in the manifest.
+- `src/background.ts`: registers content scripts for every address the manifest doesn't cover (user sites, and
+  addresses added to built-in sites) once Firefox grants it (`optional_host_permissions` +
+  `scripting.registerContentScripts`; `uncovered` in core decides which).
 - `src/content.ts`: content script (isolated world).
 - `src/page.ts`: page-world script (`world: "MAIN"`): media guard and navigation hook.
 - `src/shorts.ts`: YouTube Shorts redirect/prompt. `src/ui.ts`: notice and Shorts prompt. `src/picker.ts`: in-page element picker.
@@ -26,7 +28,8 @@ and a thin **content script** that applies that description.
 ## Runtime flow
 1. At `document_start`, `content.ts` finds the site for the host, computes `plan(...)` with default
    settings and injects one `<style>`, so feeds are hidden before first paint. Real settings load
-   asynchronously and re-plan. (User-added sites are only known after settings load.)
+   asynchronously, re-resolve the site (its addresses may be edited or this host excluded; then the plan is `idle`)
+   and re-plan. Sites only known from settings start after they load.
 2. On every route change (`afb:navigate` from `page.ts`'s `pushState`/`replaceState` hook, `popstate`, or
    a pathname change seen by the MutationObserver), the plan is recomputed and applied: the stylesheet text,
    the `data-afb-mute` attribute on `<html>`, the notice, and Shorts handling.

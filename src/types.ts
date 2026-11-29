@@ -7,7 +7,8 @@ export type Site = {
   id: SiteId;
   name: string;
   hosts: string[]; // exact host, or "*.example.com" for the domain and its subdomains
-  note?: string; // caveat shown with the site's settings
+  exclude?: string[]; // hosts (same patterns) where the site doesn't apply, e.g. "old.reddit.com"
+  note?: string; // caveat shown with the site's settings (built-in sites only)
 };
 
 // One thing to block. Targets that only carry `css` (plus optional `andAfter`)
@@ -45,6 +46,7 @@ export type Settings = {
   sites: Site[]; // user-added sites
   custom: Rule[]; // user rules, for any site
   overrides: Record<string, Rule>; // edited built-in rules, by id
+  siteOverrides: Record<string, Site>; // edited built-in sites (name, addresses), by id
   showNotice: boolean;
   noticeSec: number; // 0 = keep visible
   theme: Theme;

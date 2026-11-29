@@ -10,7 +10,7 @@ This project is intentionally AI-assisted ("vibe coded"). See `OVERVIEW.md` for 
 - **Hides feeds with one stylesheet** in place at `document_start`, before the page paints, so there is no flicker, no polling, and no fighting with the site's own page code.
 - **Mutes media** on feed routes (TikTok) from inside the page, so hidden or detached videos and WebAudio can't play.
 - **Redirects YouTube Shorts** to the regular player (default), to the homepage, or asks each time.
-- **Rules are data**: built-in and your own rules are the same thing. Every site and rule has a switch, built-in rules can be edited (and reset), and you can add rules and whole new sites.
+- **Rules are data**: built-in and your own sites and rules are the same thing. Every site and rule has a switch; built-in rules and site addresses can be edited (and reset), e.g. to add a mirror or exclude a subdomain; and you can add rules and whole new sites.
 
 ## Using it
 - **Toolbar popup**: opens on the site you're on, with a switch per feature (and options like what Shorts do). *← All sites* lists every site; on an unknown site, *Block things on this site…* adds it.

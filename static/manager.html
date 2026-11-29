@@ -62,9 +62,17 @@
           <code>www.example.com</code> or <code>m.example.com</code>.
         </p>
         <p>
-          When you add a site, Firefox asks you to allow the extension to access it. The extension only reads pages to
-          hide things and never sends anything anywhere. Deleting a site gives that access back. Tabs that were already
-          open need a reload before blocking starts.
+          <strong>Except these addresses</strong> carves addresses out of a site, e.g. <code>old.reddit.com</code> on a
+          site with <code>*.reddit.com</code>.
+        </p>
+        <p>
+          Built-in sites can be edited too, with <strong>Edit site</strong> on their page: add a mirror or proxy of the same
+          site, remove an address where the rules misbehave, or add exceptions. <strong>Reset to default</strong> undoes it.
+        </p>
+        <p>
+          For addresses the extension can't access yet (any site you add, or new addresses on a built-in site), Firefox asks
+          for your permission. Deleting a site or an address gives that access back. Tabs that were already open need a
+          reload before blocking starts or stops.
         </p>
       </section>
 
@@ -181,7 +189,7 @@
       <section id="help-json">
         <h2>Import, export and the rule format</h2>
         <p>
-          Import / Export saves your sites, your rules, your edits to built-in rules and your switches as JSON. Importing adds
+          Import / Export saves your sites, your rules, your edits to built-in sites and rules, and your switches as JSON. Importing adds
           to what you have; entries with the same id are replaced, and anything invalid is skipped. Rules use this format
           (the id is the site's id, a dot, then anything; every field after <code>targets</code> is optional):
         </p>
@@ -201,7 +209,9 @@
         <p>
           Target fields: <code>css</code>, <code>shadow</code>, <code>paths</code>, <code>text</code>, <code>notText</code>,
           <code>up</code> (1–10), <code>andAfter</code> (true), <code>action</code> (<code>"remove"</code>).
-          Sites: <code>{ "id": "example-com", "name": "Example", "hosts": ["*.example.com"] }</code>.
+          Sites: <code>{ "id": "example-com", "name": "Example", "hosts": ["*.example.com"], "exclude": ["old.example.com"] }</code>
+          (<code>exclude</code> is optional). Edits to built-in sites and rules are exported under <code>siteOverrides</code> and
+          <code>overrides</code>, by id.
         </p>
       </section>
 
@@ -219,9 +229,18 @@
       <section id="help-about">
         <h2>About</h2>
         <p>
-          Algorithmic Feed Blocker is open source. Report broken rules, suggest new sites or read the code at
+          Algorithmic Feed Blocker is open source:
           <a href="https://github.com/terriblesoftware/algorithmic-feed-blocker" target="_blank" rel="noopener">github.com/terriblesoftware/algorithmic-feed-blocker</a>.
-          It makes no network requests; your settings stay in this browser.
+          That's the place to report a rule that stopped working, suggest a site, or read the code.
+        </p>
+        <p>
+          <strong>Privacy:</strong> the extension works entirely inside your browser. It makes no network requests of its own,
+          collects nothing, and keeps your settings in Firefox's local extension storage. Page access is only used to hide
+          and mute things on the sites listed here.
+        </p>
+        <p class="hint">
+          This project is AI-coded (“vibe coded”): it was written with Anthropic's Claude (Claude Opus 5.5) under the
+          maintainer's direction and review.
         </p>
       </section>
     </article>

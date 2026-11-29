@@ -1,7 +1,7 @@
 // The manager page (options page): every site and rule, built-in or yours,
 // viewable and editable as the same kind of data.
-import { isPattern, isRule, isSite, matchPath, matchPatterns, siteFor } from "./core.ts";
-import { allRules, allSites, load, save, watch } from "./settings.ts";
+import { isPattern, isRule, isSite, matchPath, matchPatterns, siteFor, uncovered } from "./core.ts";
+import { allRules, allSites, load, manifestHosts, save, watch } from "./settings.ts";
 import { rules as builtinRules, sites as builtinSites } from "./sites.ts";
 import { applyTheme, h, numberField, replace, ruleOn, ruleOptions, segmented, siteOn, switchRow, validSelector } from "./ui/dom.ts";
 import type { Child } from "./ui/dom.ts";
@@ -57,7 +57,10 @@ const toggle = (id: string, on: boolean) => update({ toggles: { ...state.s.toggl
 
 const refreshGranted = async () => {
   const granted: Record<string, boolean> = {};
-  for (const site of state.s.sites) granted[site.id] = await browser.permissions.contains({ origins: matchPatterns(site.hosts) });
+  for (const site of allSites(state.s)) {
+    const origins = needsAccess(site.hosts);
+    if (origins.length) granted[site.id] = await browser.permissions.contains({ origins });
+  }
   state = { ...state, granted };
   render();
 };
@@ -122,25 +125,28 @@ const sitePage = (site: Site): Child[] => {
     h(
       "header",
       { className: "page-header" },
-      h("div", {}, h("h1", {}, site.name), h("p", { className: "hint" }, site.hosts.join(", "))),
-      user &&
-        h(
-          "div",
-          { className: "actions" },
-          h("button", { className: "secondary", textContent: "Edit site", onclick: () => go(`edit-site/${site.id}`) }),
-          h("button", { className: "secondary danger", textContent: "Delete site", onclick: () => deleteSite(site) })
-        )
+      h(
+        "div",
+        {},
+        h("h1", {}, site.name, " ", !user && state.s.siteOverrides[site.id] && h("span", { className: "badge modified" }, "Modified")),
+        h("p", { className: "hint" }, site.hosts.join(", "), !!site.exclude?.length && ` · except ${site.exclude.join(", ")}`)
+      ),
+      h(
+        "div",
+        { className: "actions" },
+        h("button", { className: "secondary", textContent: "Edit site", onclick: () => go(`edit-site/${site.id}`) }),
+        user && h("button", { className: "secondary danger", textContent: "Delete site", onclick: () => deleteSite(site) })
+      )
     ),
     site.note && h("p", { className: "note" }, site.note),
-    user &&
-      state.granted[site.id] === false &&
+    state.granted[site.id] === false &&
       h(
         "div",
         { className: "callout" },
-        "Firefox hasn't allowed the extension to access these addresses, so nothing is blocked yet. ",
+        "Firefox hasn't allowed the extension to access some of these addresses, so nothing is blocked there yet. ",
         h("button", {
           textContent: "Allow access",
-          onclick: () => void browser.permissions.request({ origins: matchPatterns(site.hosts) }).then(refreshGranted)
+          onclick: () => void browser.permissions.request({ origins: needsAccess(site.hosts) }).then(refreshGranted)
         })
       ),
     h("div", { className: "master" }, switchRow(`site-${site.id}`, `Blocking on ${site.name}`, undefined, on, (v) => toggle(site.id, v))),
@@ -476,38 +482,69 @@ const hostOf = (input: string): string => {
 
 const slug = (v: string) => v.replace(/^\*\./, "").replace(/^www\./, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
 
+const lines = (v: string) => [...new Set(v.split(/[\s,]+/).map(hostOf).filter(Boolean))];
+
+// Addresses outside the manifest's need Firefox's permission (built-in ones don't).
+const needsAccess = (hosts: string[]) => matchPatterns(uncovered(hosts, manifestHosts()));
+
+// One form for adding a site and editing any site, built-in or yours.
 const siteForm = (editId: string | undefined, prefillHost: string): Child[] => {
-  const existing = editId ? state.s.sites.find((s) => s.id === editId) : undefined;
-  const name = h("input", { id: "site-name", value: existing?.name ?? (prefillHost ? hostOf(prefillHost).replace(/^www\./, "") : ""), placeholder: "e.g. Hacker News" });
+  const existing = editId ? allSites(state.s).find((s) => s.id === editId) : undefined;
+  const base = editId ? builtinSites.find((s) => s.id === editId) : undefined;
+  const prefill = hostOf(prefillHost);
+  const name = h("input", { id: "site-name", value: existing?.name ?? prefill.replace(/^www\./, ""), placeholder: "e.g. Hacker News" });
   const hosts = h("textarea", {
     id: "site-hosts",
     className: "mono short",
-    value: existing?.hosts.join("\n") ?? (prefillHost ? hostOf(prefillHost).replace(/^www\./, "*.") : ""),
+    value: existing?.hosts.join("\n") ?? (prefill ? prefill.replace(/^www\./, "*.") : ""),
     placeholder: "news.ycombinator.com"
   });
+  const exclude = h("textarea", { id: "site-exclude", className: "mono short", value: existing?.exclude?.join("\n") ?? "", placeholder: "Optional, e.g. old.reddit.com" });
   const error = h("p", { className: "error", role: "alert" });
 
   const submit = (e: Event) => {
     e.preventDefault();
     // Everything up to permissions.request must be synchronous: Firefox only
     // shows the prompt while handling the click.
-    const list = [...new Set(hosts.value.split(/[\s,]+/).map(hostOf).filter(Boolean))];
-    const builtinClash = list.map((x) => siteFor(builtinSites, x.replace(/^\*\./, ""))).find(Boolean);
+    const list = lines(hosts.value);
+    const except = lines(exclude.value);
     const id = existing?.id ?? uniqueId(slug(list[0] ?? name.value));
-    const site: Site = { id, name: name.value.trim() || list[0] || id, hosts: list };
+    const site: Site = { id, name: name.value.trim() || list[0] || id, hosts: list, ...(except.length ? { exclude: except } : {}) };
+    const others = allSites(state.s).filter((x) => x.id !== id);
+    const clash = list.map((x) => [x, siteFor(others, x.replace(/^\*\./, ""))] as const).find(([, other]) => other);
     if (!list.length) return void (error.textContent = "Add at least one address.");
-    if (builtinClash) return void (error.textContent = `${builtinClash.name} is built in. Add rules on its page instead.`);
+    if (clash) return void (error.textContent = `${clash[1]!.name} already covers ${clash[0]}. Add rules on its page instead, or remove the address there.`);
     if (!isSite(site)) return void (error.textContent = "Addresses look like example.com or *.example.com (for all subdomains).");
-    void browser.permissions.request({ origins: matchPatterns(list) }).then((granted) => {
-      const sites = existing ? state.s.sites.map((s) => (s.id === id ? site : s)) : [...state.s.sites, site];
-      if (existing) {
-        const dropped = existing.hosts.filter((x) => !list.includes(x));
-        if (dropped.length) void browser.permissions.remove({ origins: matchPatterns(dropped) });
+    const origins = needsAccess(list);
+    void (origins.length ? browser.permissions.request({ origins }) : Promise.resolve(true)).then((granted) => {
+      const dropped = existing ? needsAccess(existing.hosts).filter((o) => !origins.includes(o)) : [];
+      if (dropped.length) void browser.permissions.remove({ origins: dropped });
+      if (base) {
+        const siteOverrides = { ...state.s.siteOverrides };
+        const { note: _, ...plain } = base;
+        if (JSON.stringify(plain) === JSON.stringify(site)) delete siteOverrides[id];
+        else siteOverrides[id] = site;
+        update({ siteOverrides }, { granted: { ...state.granted, [id]: granted } });
+      } else {
+        const sites = existing ? state.s.sites.map((s) => (s.id === id ? site : s)) : [...state.s.sites, site];
+        update({ sites }, { granted: { ...state.granted, [id]: granted } });
       }
-      update({ sites }, { granted: { ...state.granted, [id]: granted } });
       go(`site/${id}`);
     });
   };
+
+  const resetSite = () => {
+    if (!base || !existing) return;
+    const dropped = needsAccess(existing.hosts);
+    if (dropped.length) void browser.permissions.remove({ origins: dropped });
+    const siteOverrides = { ...state.s.siteOverrides };
+    delete siteOverrides[base.id];
+    update({ siteOverrides });
+    go(`site/${base.id}`);
+  };
+
+  const field = (label: Child, input: HTMLElement, hint: string) =>
+    h("label", { className: "field" }, h("span", { className: "field-label" }, label), input, h("span", { className: "hint" }, hint));
 
   return [
     h("header", { className: "page-header" }, h("h1", {}, existing ? `Edit ${existing.name}` : "Add a site")),
@@ -515,20 +552,17 @@ const siteForm = (editId: string | undefined, prefillHost: string): Child[] => {
       "form",
       { className: "editor", onsubmit: submit },
       h("label", { className: "field" }, h("span", { className: "field-label" }, "Name"), name),
-      h(
-        "label",
-        { className: "field" },
-        h("span", { className: "field-label" }, "Addresses ", helpLink("sites")),
-        hosts,
-        h("span", { className: "hint" }, "One per line. Use *.example.com to include example.com and all its subdomains.")
-      ),
+      field(h("span", {}, "Addresses ", helpLink("sites")), hosts, "One per line. *.example.com includes example.com and all its subdomains."),
+      field("Except these addresses", exclude, "Optional. Addresses above that the site shouldn't apply to, e.g. old.reddit.com when the site has *.reddit.com."),
       error,
-      h("p", { className: "hint" }, "Firefox will ask you to let the extension access these addresses. It only ever reads pages to hide things; nothing is sent anywhere."),
+      h("p", { className: "hint" }, "For addresses the extension can't access yet, Firefox asks for your permission. It only reads pages to hide things."),
       h(
         "div",
         { className: "actions" },
         h("button", { type: "submit", textContent: existing ? "Save site" : "Add site" }),
-        h("button", { type: "button", className: "secondary", textContent: "Cancel", onclick: () => go(`site/${existing?.id ?? builtinSites[0]!.id}`) })
+        h("button", { type: "button", className: "secondary", textContent: "Cancel", onclick: () => go(`site/${existing?.id ?? builtinSites[0]!.id}`) }),
+        h("span", { className: "spacer" }),
+        base && state.s.siteOverrides[base.id] && h("button", { type: "button", className: "secondary", textContent: "Reset to default", onclick: resetSite })
       )
     )
   ];
@@ -544,7 +578,7 @@ const uniqueId = (base: string) => {
 const deleteSite = (site: Site) => {
   if (!confirm(`Delete ${site.name} and all its rules?`)) return;
   const toggles = Object.fromEntries(Object.entries(state.s.toggles).filter(([k]) => k !== site.id && !k.startsWith(`${site.id}.`)));
-  void browser.permissions.remove({ origins: matchPatterns(site.hosts) });
+  void browser.permissions.remove({ origins: needsAccess(site.hosts) });
   update({ sites: state.s.sites.filter((s) => s.id !== site.id), custom: state.s.custom.filter((r) => r.site !== site.id), toggles }, { draft: null });
   go(`site/${builtinSites[0]!.id}`);
 };
@@ -573,7 +607,7 @@ const generalPage = (): Child[] => {
         textContent: "Reset everything",
         onclick: () => {
           if (!confirm("Reset all settings and delete your sites and rules?")) return;
-          void browser.permissions.remove({ origins: state.s.sites.flatMap((x) => matchPatterns(x.hosts)) });
+          void browser.permissions.remove({ origins: allSites(state.s).flatMap((x) => needsAccess(x.hosts)) });
           void browser.storage.local.clear().then(() => location.reload());
         }
       }))
@@ -583,11 +617,11 @@ const generalPage = (): Child[] => {
 
 // ---------- import / export ----------
 
-type Bundle = Pick<Settings, "sites" | "custom" | "overrides" | "toggles">;
+type Bundle = Pick<Settings, "sites" | "siteOverrides" | "custom" | "overrides" | "toggles">;
 
 const ioPage = (): Child[] => {
   const s = state.s;
-  const bundle: Bundle = { sites: s.sites, custom: s.custom, overrides: s.overrides, toggles: s.toggles };
+  const bundle: Bundle = { sites: s.sites, siteOverrides: s.siteOverrides, custom: s.custom, overrides: s.overrides, toggles: s.toggles };
   const json = JSON.stringify(bundle, null, 2);
   const input = h("textarea", { id: "import", className: "mono", placeholder: "Paste exported JSON here" });
   const result = h("p", { className: "hint", role: "status" }, state.notice);
@@ -604,14 +638,22 @@ const ioPage = (): Child[] => {
     const ids = [...new Set([...siteIds(), ...sites.map((x) => x.id)])];
     const custom = (Array.isArray(data.custom) ? data.custom : []).filter((r) => isRule(r, ids) && !builtin(r.id));
     const overrides = Object.fromEntries(Object.entries(data.overrides ?? {}).filter(([id, r]) => builtin(id) && isRule(r, ids)));
+    const siteOverrides = Object.fromEntries(Object.entries(data.siteOverrides ?? {}).filter(([id, x]) => isSite(x) && x.id === id && builtinSites.some((b) => b.id === id)));
+    const edits = Object.keys(overrides).length + Object.keys(siteOverrides).length;
     const toggles = Object.fromEntries(Object.entries(data.toggles ?? {}).filter(([, v]) => typeof v === "boolean"));
     const merge = <T extends { id: string }>(old: T[], add: T[]) => [...old.filter((o) => !add.some((a) => a.id === o.id)), ...add];
     const apply = () =>
       update(
-        { sites: merge(s.sites, sites), custom: merge(s.custom, custom), overrides: { ...s.overrides, ...overrides }, toggles: { ...s.toggles, ...toggles } },
-        { notice: `Imported ${sites.length} site${sites.length === 1 ? "" : "s"}, ${custom.length} rule${custom.length === 1 ? "" : "s"} and ${Object.keys(overrides).length} edit${Object.keys(overrides).length === 1 ? "" : "s"}.` }
+        {
+          sites: merge(s.sites, sites),
+          siteOverrides: { ...s.siteOverrides, ...siteOverrides },
+          custom: merge(s.custom, custom),
+          overrides: { ...s.overrides, ...overrides },
+          toggles: { ...s.toggles, ...toggles }
+        },
+        { notice: `Imported ${sites.length} site${sites.length === 1 ? "" : "s"}, ${custom.length} rule${custom.length === 1 ? "" : "s"} and ${edits} edit${edits === 1 ? "" : "s"}.` }
       );
-    const origins = sites.flatMap((x) => matchPatterns(x.hosts));
+    const origins = [...sites, ...Object.values(siteOverrides)].flatMap((x) => needsAccess(x.hosts));
     if (origins.length) void browser.permissions.request({ origins }).then(() => (apply(), void refreshGranted()));
     else apply();
   };
@@ -622,7 +664,7 @@ const ioPage = (): Child[] => {
       "div",
       { className: "card" },
       h("p", { className: "label" }, "Export"),
-      h("p", { className: "hint" }, "Your sites, rules, edits to built-in rules, and switches. ", helpLink("json", "Format")),
+      h("p", { className: "hint" }, "Your sites, rules, edits to built-in sites and rules, and switches. ", helpLink("json", "Format")),
       h("textarea", { id: "export", className: "mono", readOnly: true, value: json }),
       h(
         "div",

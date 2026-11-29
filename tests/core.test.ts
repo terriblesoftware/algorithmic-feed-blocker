@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
+import { covers, effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, patternHosts, uncovered, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -182,4 +182,37 @@ test("overrides edit built-in rules and keep their special behaviour", () => {
   assert.equal(effectiveRules(rules, { ...defaults, overrides: { "youtube.shorts": wrongSite } }, ids).find((r) => r.id === "youtube.shorts"), shorts);
   const clash = { ...myRule, id: "youtube.home", site: "youtube" };
   assert.equal(effectiveRules(rules, { ...defaults, custom: [clash] }, ids).filter((r) => r.id === "youtube.home").length, 1);
+});
+
+test("site edits, exceptions and address coverage", () => {
+  const edited: Settings = {
+    ...defaults,
+    siteOverrides: { reddit: { id: "reddit", name: "Reddit", hosts: ["*.reddit.com", "redlib.example.org"], exclude: ["old.reddit.com"], note: "ignored" } }
+  };
+  const all = effectiveSites(sites, edited);
+  const reddit = all.find((s) => s.id === "reddit")!;
+  assert.deepEqual(reddit.hosts, ["*.reddit.com", "redlib.example.org"]);
+  assert.equal(reddit.note, undefined); // notes only come from the built-in
+  assert.equal(all.find((s) => s.id === "x")?.note, sites.find((s) => s.id === "x")?.note);
+  assert.equal(siteFor(all, "redlib.example.org")?.id, "reddit");
+  assert.equal(siteFor(all, "new.reddit.com")?.id, "reddit");
+  assert.equal(siteFor(all, "old.reddit.com"), undefined);
+  // An invalid override falls back to the built-in.
+  const broken = effectiveSites(sites, { ...defaults, siteOverrides: { reddit: { id: "reddit", name: "R", hosts: [] } } });
+  assert.deepEqual(broken.find((s) => s.id === "reddit")?.hosts, sites.find((s) => s.id === "reddit")?.hosts);
+
+  const manifest = patternHosts(["*://*.reddit.com/*", "*://reddit.com/*"]);
+  assert.deepEqual(manifest, ["*.reddit.com", "reddit.com"]);
+  assert.deepEqual(uncovered(["*.reddit.com", "old.reddit.com", "*.np.reddit.com", "redlib.example.org", "*.reddit.org"], manifest), [
+    "redlib.example.org",
+    "*.reddit.org"
+  ]);
+  assert.ok(covers("*.a.com", "a.com") && !covers("a.com", "*.a.com") && covers("a.com", "a.com"));
+});
+
+test("the manifest's content scripts cover every built-in address", async () => {
+  const { readFileSync } = await import("node:fs");
+  const manifest = JSON.parse(readFileSync(new URL("../static/manifest.json", import.meta.url), "utf8")) as { content_scripts: { matches: string[] }[] };
+  const hosts = patternHosts(manifest.content_scripts.flatMap((c) => c.matches));
+  for (const site of sites) assert.deepEqual(uncovered(site.hosts, hosts), [], site.id);
 });

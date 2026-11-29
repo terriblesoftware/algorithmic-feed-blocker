@@ -10,8 +10,22 @@ export const hostMatches = (host: string, pattern: string): boolean =>
 
 export const siteFor = (sites: Site[], host: string): Site | undefined => {
   const h = host.toLowerCase();
-  return sites.find((s) => s.hosts.some((p) => hostMatches(h, p)));
+  return sites.find((s) => s.hosts.some((p) => hostMatches(h, p)) && !s.exclude?.some((p) => hostMatches(h, p)));
 };
+
+// Whether host pattern `outer` matches everything `inner` does ("*.a.com" covers "a.com" and "*.b.a.com").
+export const covers = (outer: string, inner: string): boolean =>
+  outer.startsWith("*.") ? hostMatches(inner.replace(/^\*\./, ""), outer) : outer === inner;
+
+// The hosts that `available` (e.g. the manifest's content script hosts) doesn't cover.
+export const uncovered = (hosts: string[], available: string[]): string[] =>
+  hosts.filter((h) => !available.some((a) => covers(a, h)));
+
+// Hosts of Firefox match patterns like "*://*.a.com/*" (the inverse of matchPatterns).
+export const patternHosts = (patterns: string[]): string[] => patterns.map((p) => p.replace(/^[^:]+:\/\//, "").replace(/\/.*$/, ""));
+
+// A plan that does nothing, for pages no site applies to.
+export const idle: Plan = { css: "", shadow: [], js: [], mute: false, message: "", shorts: false, ids: [] };
 
 export const normalizePath = (path: string): string => path.replace(/\/+$/, "") || "/";
 
@@ -114,6 +128,7 @@ export const isRule = (v: unknown, siteIds: string[]): v is Rule => {
 };
 
 const HOST = /^(\*\.)?([a-z0-9-]+\.)+[a-z0-9-]+$/;
+export const isHost = (v: unknown): v is string => typeof v === "string" && HOST.test(v);
 
 export const isSite = (v: unknown): v is Site => {
   if (!v || typeof v !== "object") return false;
@@ -124,7 +139,8 @@ export const isSite = (v: unknown): v is Site => {
     isStr(s.name) &&
     Array.isArray(s.hosts) &&
     s.hosts.length > 0 &&
-    s.hosts.every((h) => typeof h === "string" && HOST.test(h)) &&
+    s.hosts.every(isHost) &&
+    (s.exclude === undefined || (Array.isArray(s.exclude) && s.exclude.every(isHost))) &&
     isOptStr(s.note)
   );
 };
@@ -134,9 +150,15 @@ export const matchPatterns = (hosts: string[]): string[] => hosts.map((h) => `*:
 
 const list = <T>(v: unknown, ok: (x: unknown) => x is T): T[] => (Array.isArray(v) ? v.filter(ok) : []);
 
-// Built-in sites plus valid user sites (which can't shadow a built-in id).
+// Built-in sites with the user's edits applied (the note always comes from the
+// built-in), plus valid user sites (which can't shadow a built-in id).
 export const effectiveSites = (builtin: Site[], s: Settings): Site[] => [
-  ...builtin,
+  ...builtin.map((b) => {
+    const o: unknown = s.siteOverrides?.[b.id];
+    if (!isSite(o) || o.id !== b.id) return b;
+    const { note: _, ...edit } = o;
+    return b.note ? { ...edit, note: b.note } : edit;
+  }),
   ...list(s.sites, isSite).filter((u) => !builtin.some((b) => b.id === u.id))
 ];
 

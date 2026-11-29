@@ -1,14 +1,16 @@
-// Keeps content scripts registered for user-added sites. Built-in sites are in
-// the manifest; user sites get scripts at runtime once Firefox grants access.
-import { effectiveSites, matchPatterns } from "./core.ts";
-import { load } from "./settings.ts";
+// Registers content scripts for every address the manifest doesn't cover: user
+// sites, and addresses added to built-in sites. Firefox must have granted access.
+import { matchPatterns, uncovered } from "./core.ts";
+import { allSites, load, manifestHosts } from "./settings.ts";
 
 const sync = async () => {
   const s = await load();
+  const covered = manifestHosts();
   const granted = [];
-  for (const site of effectiveSites([], s)) {
-    const matches = matchPatterns(site.hosts);
-    if (await browser.permissions.contains({ origins: matches })) granted.push({ id: site.id, matches });
+  for (const site of allSites(s)) {
+    const hosts = uncovered(site.hosts, covered);
+    const matches = matchPatterns(hosts);
+    if (hosts.length && (await browser.permissions.contains({ origins: matches }))) granted.push({ id: site.id, matches });
   }
   await browser.scripting.unregisterContentScripts();
   if (!granted.length) return;
@@ -23,7 +25,7 @@ const sync = async () => {
 // Serialise syncs so overlapping events can't race each other.
 let queue = Promise.resolve();
 const schedule = () => {
-  queue = queue.then(sync).catch((e) => console.error("[afb] registering user sites failed", e));
+  queue = queue.then(sync).catch((e) => console.error("[afb] registering content scripts failed", e));
 };
 
 browser.runtime.onStartup.addListener(schedule);
@@ -31,5 +33,5 @@ browser.runtime.onInstalled.addListener(schedule);
 browser.permissions.onAdded.addListener(schedule);
 browser.permissions.onRemoved.addListener(schedule);
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && "sites" in changes) schedule();
+  if (area === "local" && ("sites" in changes || "siteOverrides" in changes)) schedule();
 });

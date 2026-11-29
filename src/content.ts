@@ -1,7 +1,7 @@
 // Content script: turns the pure `plan` into effects on the page.
 // Most blocking is a stylesheet in place before first paint; the MutationObserver
 // only detects navigation and runs the few targets that need JS.
-import { HIDDEN_ATTR, baseCss, isTarget, normalizePath, plan as makePlan, siteFor } from "./core.ts";
+import { HIDDEN_ATTR, baseCss, idle, isTarget, normalizePath, plan as makePlan, siteFor } from "./core.ts";
 import { allRules, allSites, defaults, load, watch } from "./settings.ts";
 import { startPicker } from "./picker.ts";
 import { shorts } from "./shorts.ts";
@@ -53,7 +53,8 @@ const following = (el: Element): Element[] => {
   return out;
 };
 
-const start = (site: Site) => {
+const start = (initial: Site) => {
+  let site: Site | undefined = initial;
   const root = document.documentElement;
   const style = document.createElement("style");
   const shadowStyles = new Map<ShadowRoot, HTMLStyleElement>();
@@ -105,7 +106,7 @@ const start = (site: Site) => {
     const next = normalizePath(location.pathname);
     if (force || next !== path) {
       path = next;
-      current = makePlan(allRules(settings), settings, site, path);
+      current = site ? makePlan(allRules(settings), settings, site, path) : idle;
       apply(current);
     }
     if (!style.isConnected) root.append(style);
@@ -114,6 +115,8 @@ const start = (site: Site) => {
 
   const reload = (s: Settings) => {
     settings = s;
+    // The user may have edited the site's addresses or excluded this host.
+    site = siteFor(allSites(s), location.hostname);
     loaded = true;
     resetNotice();
     sync(true);
@@ -126,7 +129,7 @@ const start = (site: Site) => {
       const counts = m.targets.map((t) => (isTarget(t) ? resolve(t).length : 0));
       return Promise.resolve({ path: normalizePath(location.pathname), counts });
     }
-    if (m.type === "pick") {
+    if (m.type === "pick" && site) {
       startPicker(site);
       return Promise.resolve(true);
     }
