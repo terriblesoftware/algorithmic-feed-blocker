@@ -1,5 +1,6 @@
 // Tiny view helpers shared by the popup and the manager page. Both follow the
 // same Elm-like shape: one state value, a render() that rebuilds the DOM from it.
+import { parentRule } from "../core.ts";
 import type { Rule, Settings, ShortsMode } from "../types.ts";
 
 export type Child = Node | string | false | null | undefined;
@@ -83,6 +84,13 @@ export const validSelector = (selector: string): boolean => {
 // Whether the rule's own switch is on (its site switch is shown separately).
 export const ruleOn = (r: Rule, s: Settings): boolean => s.toggles[r.id] ?? !r.defaultOff;
 export const siteOn = (siteId: string, s: Settings): boolean => s.toggles[siteId] ?? true;
+
+// Renders rules with each sub-rule ("youtube.shorts.channels") passed to its parent's `row` as a child.
+export const nestRules = (rules: Rule[], row: (r: Rule, children: Child[]) => Child): Child[] => {
+  const under = (parent: Rule | undefined): Child[] =>
+    rules.filter((r) => parentRule(rules, r) === parent).map((r) => row(r, under(r)));
+  return under(undefined);
+};
 
 // Options that belong to a rule, shown nested under its switch while it's on.
 export const ruleOptions = (r: Rule, s: Settings, update: (patch: Partial<Settings>) => void): Child =>

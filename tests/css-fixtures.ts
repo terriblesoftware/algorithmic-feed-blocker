@@ -59,6 +59,20 @@ const fixtures: [SiteId, string, string, Record<string, boolean>?][] = [
     <ytd-video-renderer data-expect="hide"><a href="/shorts/abc">short</a></ytd-video-renderer>
     <ytd-video-renderer data-expect="show"><a href="/watch?v=abc">video</a></ytd-video-renderer>
     <yt-tab-shape tab-title="Shorts" data-expect="hide"></yt-tab-shape><yt-tab-shape tab-title="Videos" data-expect="show"></yt-tab-shape>`],
+  ["youtube", "/@someone/shorts", `
+    <ytd-mini-guide-entry-renderer><a title="Shorts" data-expect="hide"></a></ytd-mini-guide-entry-renderer>
+    <ytd-browse page-subtype="channels"><yt-tab-shape tab-title="Shorts" data-expect="show"></yt-tab-shape>
+      <ytd-rich-item-renderer data-expect="show"><a href="/shorts/abc">short</a></ytd-rich-item-renderer>
+      <ytd-reel-shelf-renderer data-expect="show"></ytd-reel-shelf-renderer></ytd-browse>
+    <ytm-browse><yt-page-header-portal id="page-header-portal-channels"></yt-page-header-portal>
+      <ytm-rich-item-renderer data-expect="show"><a href="/shorts/abc">short</a></ytm-rich-item-renderer></ytm-browse>
+    <ytm-browse><ytm-rich-item-renderer data-expect="hide"><a href="/shorts/abc">not a channel</a></ytm-rich-item-renderer></ytm-browse>`],
+  ["youtube", "/@someone", `
+    <ytd-browse page-subtype="channels"><yt-tab-shape tab-title="Shorts" data-expect="hide"></yt-tab-shape>
+      <ytd-rich-item-renderer data-expect="hide"><a href="/shorts/abc">short</a></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer data-expect="show"><a href="/watch?v=abc">video</a></ytd-rich-item-renderer></ytd-browse>
+    <ytm-browse><yt-page-header-portal id="page-header-portal-channels"></yt-page-header-portal>
+      <yt-tab-shape tab-title="Shorts" data-expect="hide"></yt-tab-shape></ytm-browse>`, { "youtube.shorts.channels": true }],
   ["youtube", "/", `
     <div data-expect="hide"><a class="pivot-bar-item-tab pivot-shorts"></a></div>
     <ytd-two-column-browse-results-renderer page-subtype="home" data-expect="hide"></ytd-two-column-browse-results-renderer>

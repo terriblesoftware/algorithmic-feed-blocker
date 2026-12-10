@@ -45,6 +45,15 @@ const tiktokNav = (name: string, up = 2): Target => ({ css: `[data-e2e="nav-${na
 
 const redditFront = ["/", "/best", "/hot", "/new", "/top", "/rising", "/r/all/**", "/r/popular/**"];
 
+// A channel page: desktop marks it with page-subtype, mobile with the channel header portal.
+const ytChannel = `:is([page-subtype="channels"], ytm-browse:has(> #page-header-portal-channels))`;
+// Shorts in a page's content: the Shorts tab, shelves, and cards that link to a Short.
+const shortsOnPage = [
+  `yt-tab-shape[tab-title="Shorts"]`,
+  `ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts]`,
+  `:is(grid-shelf-view-model, ytd-rich-section-renderer, ytd-video-renderer, ytd-rich-item-renderer, ytm-rich-item-renderer):has(a[href^="/shorts/"])`
+].join(", ");
+
 const discover = `#app ${classEnds("DivNewDiscoverContainer")}`;
 
 export const rules: Rule[] = [
@@ -218,12 +227,18 @@ export const rules: Rule[] = [
     special: "shorts",
     targets: [
       { css: ".pivot-shorts", up: 1 },
-      ...css(
-        `:is([aria-label="Shorts"], [title="Shorts"], yt-tab-shape[tab-title="Shorts"])`,
-        `:is(ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts])`,
-        `:is(grid-shelf-view-model, ytd-rich-section-renderer, ytd-video-renderer, ytd-rich-item-renderer):has(a[href^="/shorts/"])`
-      )
+      // Channel pages keep their Shorts (see below); the menu entries sit outside the page.
+      ...css(`:is([aria-label="Shorts"], [title="Shorts"], ${shortsOnPage}):not(${ytChannel} *)`)
     ]
+  },
+  {
+    id: "youtube.shorts.channels",
+    label: "Hide on channel pages",
+    hint: "The Shorts tab and shelves on a channel",
+    site: "youtube",
+    paths: ["*"],
+    defaultOff: true,
+    targets: css(`${ytChannel} :is([aria-label="Shorts"], [title="Shorts"], ${shortsOnPage})`)
   },
   // TikTok
   {

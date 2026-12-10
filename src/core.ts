@@ -48,6 +48,13 @@ const prefixes = (id: string): string[] => id.split(".").map((_, i, parts) => pa
 export const isEnabled = (rule: Pick<Rule, "id" | "defaultOff">, toggles: Record<string, boolean>): boolean =>
   prefixes(rule.id).every((p) => toggles[p] ?? (p === rule.id ? !rule.defaultOff : true));
 
+// The rule in `rules` that `rule` belongs under: the one with the longest id that prefixes its own
+// ("youtube.shorts" for "youtube.shorts.channels"). Its switch governs the child's, so the UI nests them.
+export const parentRule = (rules: Rule[], rule: Rule): Rule | undefined =>
+  rules
+    .filter((r) => r !== rule && rule.id.startsWith(`${r.id}.`))
+    .reduce<Rule | undefined>((best, r) => (!best || r.id.length > best.id.length ? r : best), undefined);
+
 export const needsJs = (t: Target): boolean => !!(t.text || t.notText || t.action === "remove");
 
 const hide = (selector: string) => `${selector} { display: none !important; }`;

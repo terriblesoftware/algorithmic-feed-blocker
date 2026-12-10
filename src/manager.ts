@@ -3,7 +3,7 @@
 import { isPattern, isRule, isSite, matchPath, matchPatterns, siteFor, uncovered } from "./core.ts";
 import { allRules, allSites, load, manifestHosts, save, watch } from "./settings.ts";
 import { rules as builtinRules, sites as builtinSites } from "./sites.ts";
-import { applyTheme, h, numberField, replace, ruleOn, ruleOptions, segmented, siteOn, switchRow, validSelector } from "./ui/dom.ts";
+import { applyTheme, h, nestRules, numberField, replace, ruleOn, ruleOptions, segmented, siteOn, switchRow, validSelector } from "./ui/dom.ts";
 import type { Child } from "./ui/dom.ts";
 import type { Rule, Settings, Site, Target } from "./types.ts";
 
@@ -164,7 +164,7 @@ const sitePage = (site: Site): Child[] => {
           h("strong", {}, "Pick on page"),
           " and click what you want to hide, or add a rule by hand."
         ),
-      ...rules.map((r) =>
+      ...nestRules(rules, (r, children) =>
         h(
           "div",
           { className: "rule" },
@@ -182,7 +182,8 @@ const sitePage = (site: Site): Child[] => {
             })
           ),
           ruleOn(r, s) && ruleOptions(r, s, update),
-          draft && !draft.isNew && draft.rule.id === r.id && editor(site, draft)
+          draft && !draft.isNew && draft.rule.id === r.id && editor(site, draft),
+          ruleOn(r, s) && children.length > 0 && h("div", { className: "nested" }, ...children)
         )
       ),
       draft?.isNew && draft.rule.site === site.id

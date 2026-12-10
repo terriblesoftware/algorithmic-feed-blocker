@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { covers, effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, patternHosts, uncovered, matchPath, matchPatterns, normalizePath, plan, siteFor } from "../src/core.ts";
+import { covers, effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, patternHosts, uncovered, matchPath, matchPatterns, normalizePath, parentRule, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -70,6 +70,18 @@ test("built-in routes activate the expected rules", () => {
   assert.deepEqual(ids("www.tiktok.com", "/following"), ["tiktok.following"]);
   assert.deepEqual(ids("www.tiktok.com", "/@someone"), []);
   assert.deepEqual(ids("www.instagram.com", "/reels/abc"), ["instagram.reels"]);
+});
+
+test("sub-rules nest under the rule their id extends", () => {
+  const shorts = rules.find((r) => r.id === "youtube.shorts")!;
+  const channels = rules.find((r) => r.id === "youtube.shorts.channels")!;
+  assert.equal(parentRule(rules, channels), shorts);
+  assert.equal(parentRule(rules, shorts), undefined);
+  const grandchild = { ...channels, id: "youtube.shorts.channels.x" };
+  assert.equal(parentRule([...rules, grandchild], grandchild), channels, "nearest wins");
+  assert.ok(!isEnabled(channels, {}), "opt-in");
+  assert.ok(!isEnabled(channels, { "youtube.shorts.channels": true, "youtube.shorts": false }), "follows its parent");
+  assert.deepEqual(ids("www.youtube.com", "/@someone", { ...defaults, toggles: { "youtube.shorts.channels": true } }), ["youtube.shorts", "youtube.shorts.channels"]);
 });
 
 test("plan reflects toggles, mute, messages and shorts", () => {

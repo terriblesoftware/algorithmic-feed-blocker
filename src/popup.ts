@@ -2,7 +2,7 @@
 // in the manager page (manager.ts).
 import { siteFor } from "./core.ts";
 import { allRules, allSites, load, save, watch } from "./settings.ts";
-import { applyTheme, h, openManager, replace, ruleOn, ruleOptions, siteOn, switchRow } from "./ui/dom.ts";
+import { applyTheme, h, nestRules, openManager, replace, ruleOn, ruleOptions, siteOn, switchRow } from "./ui/dom.ts";
 import type { Settings, Site } from "./types.ts";
 
 type View = { kind: "site"; id: string } | { kind: "all" } | { kind: "unknown"; host: string };
@@ -41,16 +41,15 @@ const siteView = (site: Site) => {
     h(
       "div",
       { className: on ? "group" : "group off", inert: !on },
-      ...allRules(s)
-        .filter((r) => r.site === site.id)
-        .map((r) =>
-          h(
-            "div",
-            {},
-            switchRow(`rule-${r.id}`, r.label ?? r.id, r.hint, ruleOn(r, s), (v) => toggle(r.id, v)),
-            ruleOn(r, s) && ruleOptions(r, s, update)
-          )
+      ...nestRules(allRules(s).filter((r) => r.site === site.id), (r, children) =>
+        h(
+          "div",
+          {},
+          switchRow(`rule-${r.id}`, r.label ?? r.id, r.hint, ruleOn(r, s), (v) => toggle(r.id, v)),
+          ruleOn(r, s) && ruleOptions(r, s, update),
+          ruleOn(r, s) && children.length > 0 && h("div", { className: "nested" }, ...children)
         )
+      )
     ),
     footer(
       ...(state.tabId !== undefined

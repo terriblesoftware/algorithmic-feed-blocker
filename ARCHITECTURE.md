@@ -19,7 +19,8 @@ All types are in [`src/types.ts`](src/types.ts).
 - **Site**: `id`, `name`, `hosts` (`example.com` or `*.example.com`), optional `exclude` hosts and `note`.
 - **Rule**: `id` (`<site>.<name>`), `site`, `paths` (page patterns), `targets`, and optional `label`, `hint`, `mute`,
   `message` and `defaultOff`. Built-in rules may also carry `special` behaviour (the Shorts redirect), which user
-  data can't set.
+  data can't set. A rule whose id extends another's (`youtube.shorts.channels`) is its sub-rule: the parent's switch
+  governs it, and the settings UI shows it nested under the parent.
 - **Target**: one thing to hide, as a pipeline. Find `css` matches (inside the `shadow` roots of a host selector, if
   set), keep those whose text passes `text`/`notText`, step `up` to an ancestor, then hide it, or `remove` it,
   optionally with every following sibling (`andAfter`). A target's own `paths` replace its rule's.
