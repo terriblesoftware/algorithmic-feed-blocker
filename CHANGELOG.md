@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2
+
+### YouTube
+- Shorts stay visible on channel pages when Shorts are blocked, so you can still browse a channel's Shorts. Opening
+  one still follows your "When you open a Short" setting (by default, the regular player).
+- New "Hide on channel pages" option under Shorts, off by default, to hide them there too.
+- More Shorts cards are hidden on m.youtube.com.
+
+### Settings
+- Options that depend on another rule are shown nested under it, and only while that rule is on.
+
 ## 1.0.1
 
 ### Settings page

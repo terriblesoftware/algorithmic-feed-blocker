@@ -1,6 +1,6 @@
 {
   "name": "algorithmic-feed-blocker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Firefox extension that hides algorithmic feeds on YouTube, Reddit, Twitter (X), TikTok and Instagram.",
   "homepage": "https://github.com/terriblesoftware/algorithmic-feed-blocker",
   "repository": "github:terriblesoftware/algorithmic-feed-blocker",
