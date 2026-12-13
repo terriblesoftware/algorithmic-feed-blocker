@@ -22,8 +22,8 @@ first; it's short.
 - Anchor on stable things, in this order: ids, test attributes (`data-testid`, `data-e2e`), custom element names, ARIA
   roles, readable class-name endings (`classEnds("DivNavTab")`). Position-based selectors are a last resort.
   `aria-label` and text change with the language; say so in the site's `note` if a site depends on them.
-- Selectors that can only match their own page should use target `paths: ["*"]`, so nothing flashes during
-  single-page navigation.
+- Selectors that can only match their own page should use target `paths: ["*"]`. Leaving a page keeps what it hid
+  hidden for up to 3 s (see ARCHITECTURE.md); `"*"` covers a site that keeps the old page around longer.
 - Add a case to `tests/css-fixtures.ts` for anything non-trivial, and check the live site when you can. Many pages
   differ when logged in.
 

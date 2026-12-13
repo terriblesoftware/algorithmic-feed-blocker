@@ -107,6 +107,10 @@ test("targets split into stylesheet, shadow styles and JS", () => {
   assert.ok(status.js.some((t) => t.notText === "Probable spam"));
   assert.ok(status.js.some((t) => t.text === "Who to follow" && t.up === 2));
   assert.ok(!status.css.includes("Timeline: Conversation"));
+  // `targets` lists CSS and JS targets alike, so leaving the page can keep both hidden.
+  assert.ok(status.js.every((t) => status.targets.includes(t)));
+  assert.ok(status.targets.length > status.js.length);
+  assert.deepEqual(plan(rules, defaults, site("www.reddit.com"), "/r/rust").targets.map((t) => t.css), rules.find((r) => r.id === "reddit.nav")!.targets.map((t) => t.css));
 
   const reddit = plan(rules, defaults, site("www.reddit.com"), "/");
   assert.deepEqual(reddit.shadow.map((s) => s.host), ["left-nav-top-section"]);

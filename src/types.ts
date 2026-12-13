@@ -59,6 +59,7 @@ export type Settings = {
 export type Plan = {
   css: string; // stylesheet for the document
   shadow: { host: string; css: string }[]; // stylesheets for shadow roots
+  targets: Target[]; // every target on this page, CSS and JS
   js: Target[]; // targets needing the JS pass
   mute: boolean;
   message: string;

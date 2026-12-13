@@ -25,7 +25,7 @@ export const uncovered = (hosts: string[], available: string[]): string[] =>
 export const patternHosts = (patterns: string[]): string[] => patterns.map((p) => p.replace(/^[^:]+:\/\//, "").replace(/\/.*$/, ""));
 
 // A plan that does nothing, for pages no site applies to.
-export const idle: Plan = { css: "", shadow: [], js: [], mute: false, message: "", shorts: false, ids: [] };
+export const idle: Plan = { css: "", shadow: [], targets: [], js: [], mute: false, message: "", shorts: false, ids: [] };
 
 export const normalizePath = (path: string): string => path.replace(/\/+$/, "") || "/";
 
@@ -84,6 +84,7 @@ export const plan = (rules: Rule[], settings: Settings, site: Site, path: string
       host,
       css: [baseCss, ...pure.filter((t) => t.shadow === host).map(targetCss)].join("\n")
     })),
+    targets,
     js: targets.filter(needsJs),
     mute: active.some((r) => r.mute),
     message: active.find((r) => r.message)?.message ?? "",

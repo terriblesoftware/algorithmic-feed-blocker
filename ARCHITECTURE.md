@@ -5,7 +5,7 @@ settings and the current address into a description of what the page should look
 applies that description.
 
 ```
-sites + rules + settings + URL ──plan()──▶ Plan { css, shadow, js, mute, message, shorts }
+sites + rules + settings + URL ──plan()──▶ Plan { css, shadow, targets, js, mute, message, shorts }
                                                 │
                     content.ts: <style>, data-afb-mute, notice, Shorts, JS targets
                                                 │
@@ -60,8 +60,11 @@ injects styles into new shadow roots and runs the few targets that need JS.
   nothing at runtime.
 - Targets with `text`, `notText` or `remove` go through `resolve()`, which runs inside the observer callback, before
   paint. Matches get `data-afb-hidden`, which the stylesheet hides.
-- Single-page sites keep the old page on screen for a moment after the URL changes. Selectors that can only match one
-  page therefore use `paths: ["*"]`, so they stay hidden through that moment.
+- Single-page sites change the URL first and keep the old page on screen until the new one is ready (Reddit: a second
+  or more). So on navigation, in the same task as the re-plan, everything the old plan's `targets` hid is marked
+  `data-afb-hidden="stale"`. The site's own teardown removes those elements; a timer releases any it keeps (3 s), in
+  case it reuses them on the new page. Selectors that can only match one page can still use `paths: ["*"]`, which
+  needs no timer.
 
 The settings page asks the content script for `count`, which runs each target through the same `resolve()` and
 returns the tab's path. It can also send `pick`, which starts the picker.

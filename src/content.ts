@@ -10,6 +10,11 @@ import { notice, resetNotice, uiCss } from "./ui.ts";
 import type { Plan, Settings, Site, Target } from "./types.ts";
 
 const MUTE_ATTR = "data-afb-mute"; // read by page.ts
+// Single-page sites change the URL first and swap in the new page later (Reddit: up to a
+// second or more). Whatever the old page's rules hid stays hidden until the site removes it,
+// or for at most this long, in case the site reuses the element on the new page.
+const STALE = "stale";
+const STALE_MS = 3000;
 
 const queryAll = (scope: ParentNode, selector: string): Element[] => {
   try {
@@ -53,6 +58,9 @@ const following = (el: Element): Element[] => {
   return out;
 };
 
+// Everything a plan's targets act on right now, including `andAfter` siblings.
+const targeted = (p: Plan): Element[] => p.targets.flatMap((t) => resolve(t).flatMap((el) => (t.andAfter ? [el, ...following(el)] : [el])));
+
 const start = (initial: Site) => {
   let site: Site | undefined = initial;
   const root = document.documentElement;
@@ -62,6 +70,7 @@ const start = (initial: Site) => {
   let loaded = false;
   let path = "";
   let current: Plan;
+  let staleTimer: ReturnType<typeof setTimeout> | undefined;
 
   const log = (...args: unknown[]) => settings.debug && console.log("[afb]", ...args);
 
@@ -72,7 +81,7 @@ const start = (initial: Site) => {
     root.toggleAttribute(MUTE_ATTR, p.mute);
     for (const el of document.querySelectorAll(`[${HIDDEN_ATTR}]`)) el.removeAttribute(HIDDEN_ATTR);
     for (const [shadow, s] of shadowStyles) {
-      if (shadow.host.isConnected) s.textContent = "";
+      if (shadow.host.isConnected) s.textContent = baseCss; // keeps stale elements hidden
       else shadowStyles.delete(shadow);
     }
     notice(settings.showNotice ? p.message : "", settings.noticeSec, settings.theme);
@@ -92,22 +101,34 @@ const start = (initial: Site) => {
     }
     let hits = 0;
     for (const t of p.js) {
+      const mark = t.andAfter ? "after" : "";
       for (const el of resolve(t)) {
-        if (el.hasAttribute(HIDDEN_ATTR)) continue;
+        if (el.getAttribute(HIDDEN_ATTR) === mark) continue;
         hits += 1;
         if (t.action === "remove") for (const e of [...(t.andAfter ? following(el) : []), el]) e.remove();
-        else el.setAttribute(HIDDEN_ATTR, t.andAfter ? "after" : "");
+        else el.setAttribute(HIDDEN_ATTR, mark);
       }
     }
     if (hits) log("js targets hit", hits);
   };
 
+  // Called on navigation, in the same task as `apply`, so the old page never paints unhidden.
+  const keepHidden = (els: Element[]) => {
+    for (const el of els) if (el.isConnected && !el.hasAttribute(HIDDEN_ATTR)) el.setAttribute(HIDDEN_ATTR, STALE);
+    clearTimeout(staleTimer);
+    staleTimer = setTimeout(() => {
+      for (const el of document.querySelectorAll(`[${HIDDEN_ATTR}="${STALE}"]`)) el.removeAttribute(HIDDEN_ATTR);
+    }, STALE_MS);
+  };
+
   const sync = (force = false) => {
     const next = normalizePath(location.pathname);
     if (force || next !== path) {
+      const leaving = path && next !== path ? targeted(current) : [];
       path = next;
       current = site ? makePlan(allRules(settings), settings, site, path) : idle;
       apply(current);
+      if (leaving.length) keepHidden(leaving);
     }
     if (!style.isConnected) root.append(style);
     follow(current);
