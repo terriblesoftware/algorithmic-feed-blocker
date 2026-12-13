@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.3
+
+### Settings lock
+- New in General: lock the settings with a PIN or password, so switching blocking off takes a deliberate step.
+  While locked, everything that would unblock something is disabled, in the toolbar popup and the settings page,
+  and hovering it says so. Switching things on and adding sites and rules still work.
+- Enter the PIN in General to unlock for as many minutes as you choose, or to remove the lock. Quitting Firefox
+  locks it again.
+- Help explains how to pair the lock with Firefox policies, so the extension can't be removed or disabled and also
+  runs in private windows.
+
+### Blocking
+- Blocked feeds no longer flash into view while you navigate away from them on single-page sites (Reddit, TikTok
+  and others). The old page's blocked content now stays hidden until the site replaces it.
+
 ## 1.0.2
 
 ### YouTube
