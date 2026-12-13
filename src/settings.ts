@@ -1,5 +1,5 @@
 // Settings live as flat keys in storage.local; `get(defaults)` fills in anything missing.
-import { effectiveRules, effectiveSites, patternHosts } from "./core.ts";
+import { effectiveRules, effectiveSites, isLock, patternHosts } from "./core.ts";
 import { rules, sites } from "./sites.ts";
 import type { Rule, Settings, Site } from "./types.ts";
 
@@ -14,12 +14,14 @@ export const defaults: Settings = {
   theme: "system",
   debug: false,
   shortsMode: "watch",
-  shortsPromptSec: 8
+  shortsPromptSec: 8,
+  lock: null
 };
 
 export const load = async (): Promise<Settings> => {
   try {
-    return { ...defaults, ...(await browser.storage.local.get(defaults)) } as Settings;
+    const s = { ...defaults, ...(await browser.storage.local.get(defaults)) } as Settings;
+    return isLock(s.lock) ? s : { ...s, lock: null };
   } catch {
     return defaults;
   }

@@ -17,6 +17,10 @@ declare const browser: {
       set(items: object): Promise<void>;
       clear(): Promise<void>;
     };
+    session: {
+      get(defaults: object): Promise<Record<string, unknown>>;
+      set(items: object): Promise<void>;
+    };
     onChanged: Listener<[changes: Record<string, unknown>, area: string]>;
   };
   permissions: {

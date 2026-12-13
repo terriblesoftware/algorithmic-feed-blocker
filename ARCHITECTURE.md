@@ -25,9 +25,9 @@ All types are in [`src/types.ts`](src/types.ts).
   set), keep those whose text passes `text`/`notText`, step `up` to an ancestor, then hide it, or `remove` it,
   optionally with every following sibling (`andAfter`). A target's own `paths` replace its rule's.
 - **Settings**: switches (`toggles`, by id prefix, so `tiktok` governs `tiktok.*`), the user's `sites` and `custom`
-  rules, edits to built-ins (`siteOverrides`, `overrides`, keyed by id; reset means deleting the entry), plus
-  General options. Stored flat in `storage.local`; `get(defaults)` fills in anything missing, so new keys need no
-  migration.
+  rules, edits to built-ins (`siteOverrides`, `overrides`, keyed by id; reset means deleting the entry), plus General
+  options, among them an optional `lock` (a PIN hash). Stored flat in `storage.local`; `get(defaults)` fills in
+  anything missing, so new keys need no migration.
 
 Built-in sites and rules live in [`src/sites.ts`](src/sites.ts), written in exactly the format users edit. Anything
 that comes from storage or an import is validated (`isSite`, `isRule`, `isTarget`) before use.
@@ -43,6 +43,7 @@ that comes from storage or an import is validated (`isSite`, `isRule`, `isTarget
 | `page.ts` | Page-world script: media guard and navigation events. |
 | `background.ts` | Registers content scripts for addresses the manifest doesn't cover. |
 | `popup.ts`, `manager.ts`, `ui/dom.ts` | The toolbar popup and the settings page. |
+| `lock.ts` | The settings lock for both: PIN hashing and checking, the shared temporary unlock. |
 | `picker.ts`, `suggest.ts` | The in-page element picker; `suggest` is the pure, tested selector heuristic. |
 | `shorts.ts`, `ui.ts` | YouTube Shorts redirect and prompt; the in-page notice. |
 
@@ -96,6 +97,14 @@ The popup and the settings page share one pattern. There is a single state value
 (`replace` keeps focus), and `update()` saves a settings patch and re-renders. The rule editor writes into a draft
 copy while you type and only re-renders on structural changes. The Help text is static HTML in
 `static/manager.html`.
+
+While a `lock` is set, the pages disable every control whose change `loosens()` (core) says could block less: the
+switches of things that are on (asked per switch, by trying the toggle), the Shorts options, editing, deleting, import
+and reset. Switching things on and adding things stay enabled. `update()` refuses such patches anyway, as a backstop,
+and flows with side effects (removing a site's permissions) check with `guarded()` before acting. The PIN, entered in
+General, unlocks for a chosen number of minutes; that's kept in `storage.session`, so the popup and the settings page
+share it and quitting Firefox locks again. The lock only guards against impulses, not someone with the browser's
+developer tools; Help explains the Firefox policies that close those gaps.
 
 ## Tests
 

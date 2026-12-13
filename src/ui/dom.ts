@@ -29,19 +29,31 @@ export const applyTheme = (s: Settings): void => {
 export const text = (label: string, hint?: string): HTMLElement =>
   h("span", { className: "text" }, h("span", { className: "label" }, label), hint && h("span", { className: "hint" }, hint));
 
+// While the settings are locked, controls that could block less are disabled and say why on hover.
+// The popup's wording; the manager page says where to go from there (`setLockedTip`).
+let lockedTip = "Settings are locked. Unlock them in Advanced settings, under General.";
+export const setLockedTip = (tip: string): void => void (lockedTip = tip);
+// The tip goes to the left of switches (the popup has no room above its top row), above buttons.
+export const lockTip = (el: HTMLElement, locked: boolean, place: "left" | "above" | "above-start" = "left", tip = lockedTip): HTMLElement =>
+  locked ? h("span", { className: `locked ${place}` }, el, h("span", { className: "tip", role: "tooltip" }, tip)) : el;
+
 export const switchRow = (
   id: string,
   label: string,
   hint: string | undefined,
   checked: boolean,
   onChange: (on: boolean) => void,
-  disabled = false
+  disabled = false,
+  locked = false
 ): HTMLElement =>
   h(
     "label",
     { className: "row" },
     text(label, hint),
-    h("input", { id, type: "checkbox", role: "switch", checked, disabled, onchange: (e) => onChange((e.target as HTMLInputElement).checked) })
+    lockTip(
+      h("input", { id, type: "checkbox", role: "switch", checked, disabled: disabled || locked, onchange: (e) => onChange((e.target as HTMLInputElement).checked) }),
+      locked
+    )
   );
 
 export const segmented = <T extends string>(name: string, label: string, options: [T, string][], value: T, onChange: (v: T) => void) =>
@@ -93,11 +105,11 @@ export const nestRules = (rules: Rule[], row: (r: Rule, children: Child[]) => Ch
 };
 
 // Options that belong to a rule, shown nested under its switch while it's on.
-export const ruleOptions = (r: Rule, s: Settings, update: (patch: Partial<Settings>) => void): Child =>
+export const ruleOptions = (r: Rule, s: Settings, update: (patch: Partial<Settings>) => void, locked = false): Child =>
   r.special === "shorts" &&
-  h(
-    "div",
-    { className: "nested" },
+  lockTip(h(
+    "fieldset",
+    { className: "nested", disabled: locked },
     segmented<ShortsMode>(
       "shortsMode",
       "When you open a Short",
@@ -110,7 +122,7 @@ export const ruleOptions = (r: Rule, s: Settings, update: (patch: Partial<Settin
       (shortsMode) => update({ shortsMode })
     ),
     s.shortsMode === "prompt" && numberField("shortsPromptSec", "Ask for (seconds)", s.shortsPromptSec, 1, (shortsPromptSec) => update({ shortsPromptSec }))
-  );
+  ), locked, "above-start");
 
 export const openManager = (hash: string): void => {
   void browser.tabs.create({ url: browser.runtime.getURL(`manager.html#${hash}`) });

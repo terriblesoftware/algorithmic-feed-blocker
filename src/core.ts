@@ -1,5 +1,5 @@
 // Pure functions only: no DOM, no browser APIs. Everything here is unit-tested.
-import type { Plan, Rule, Settings, Site, Target } from "./types.ts";
+import type { Lock, Plan, Rule, Settings, Site, Target } from "./types.ts";
 
 export const HIDDEN_ATTR = "data-afb-hidden";
 
@@ -179,4 +179,46 @@ export const effectiveRules = (builtin: Rule[], s: Settings, siteIds: string[]):
   });
   const own = list(s.custom, (r): r is Rule => isRule(r, siteIds)).filter((r) => !builtin.some((b) => b.id === r.id));
   return [...edited, ...own];
+};
+
+export const isLock = (v: unknown): v is Lock => {
+  if (!v || typeof v !== "object") return false;
+  const l = v as Record<string, unknown>;
+  return isStr(l.salt) && isStr(l.hash) && Number.isInteger(l.iterations) && (l.iterations as number) > 0;
+};
+
+// JSON with sorted keys, so equal values compare equal whatever order the editor wrote them in.
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x
+  );
+
+// Whether going from settings `a` to `b` could block less. While settings are locked, changes
+// that only block more (switching things on, new sites, rules or selectors) need no PIN; anything
+// that might loosen blocking does. It errs towards asking: an edit it can't prove stricter counts.
+export const loosens = (a: Settings, b: Settings, builtinRules: Rule[], builtinSites: Site[]): boolean => {
+  if (canonical(a.lock) !== canonical(b.lock)) return true;
+  if (a.shortsMode !== b.shortsMode || a.shortsPromptSec !== b.shortsPromptSec) return true;
+
+  const sitesA = effectiveSites(builtinSites, a);
+  const sitesB = effectiveSites(builtinSites, b);
+  const narrower = sitesA.some((x) => {
+    const y = sitesB.find((s) => s.id === x.id);
+    return !y || !x.hosts.every((h) => y.hosts.includes(h)) || !(y.exclude ?? []).every((h) => (x.exclude ?? []).includes(h));
+  });
+  if (narrower) return true;
+
+  const rulesB = effectiveRules(builtinRules, b, sitesB.map((s) => s.id));
+  return effectiveRules(builtinRules, a, sitesA.map((s) => s.id)).some((x) => {
+    if (!isEnabled(x, a.toggles)) return false; // an off rule can change freely
+    const y = rulesB.find((r) => r.id === x.id);
+    return (
+      !y ||
+      !isEnabled(y, b.toggles) ||
+      y.site !== x.site ||
+      (!!x.mute && !y.mute) ||
+      !x.paths.every((p) => y.paths.includes(p)) ||
+      !x.targets.every((t) => y.targets.some((u) => canonical(u) === canonical(t)))
+    );
+  });
 };

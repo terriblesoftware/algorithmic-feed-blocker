@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { covers, effectiveRules, effectiveSites, isEnabled, isRule, isSite, isTarget, patternHosts, uncovered, matchPath, matchPatterns, normalizePath, parentRule, plan, siteFor } from "../src/core.ts";
+import { covers, effectiveRules, effectiveSites, isEnabled, isLock, isRule, isSite, isTarget, loosens, patternHosts, uncovered, matchPath, matchPatterns, normalizePath, parentRule, plan, siteFor } from "../src/core.ts";
 import { rules, sites } from "../src/sites.ts";
 import { defaults } from "../src/settings.ts";
 import type { Rule, Settings, Site } from "../src/types.ts";
@@ -231,4 +231,49 @@ test("the manifest's content scripts cover every built-in address", async () => 
   const manifest = JSON.parse(readFileSync(new URL("../static/manifest.json", import.meta.url), "utf8")) as { content_scripts: { matches: string[] }[] };
   const hosts = patternHosts(manifest.content_scripts.flatMap((c) => c.matches));
   for (const site of sites) assert.deepEqual(uncovered(site.hosts, hosts), [], site.id);
+});
+
+test("loosens: what a lock lets through without the PIN", () => {
+  const lock = { salt: "c2FsdA==", hash: "aGFzaA==", iterations: 600000 };
+  const a: Settings = { ...defaults, lock };
+  const loose = (patch: Partial<Settings>, from: Settings = a) => loosens(from, { ...from, ...patch }, rules, sites);
+
+  // Blocking more, or the same: no PIN.
+  assert.ok(!loose({}));
+  assert.ok(!loose({ theme: "dark", showNotice: true, noticeSec: 0, debug: true }));
+  assert.ok(!loose({ toggles: { "youtube.subscriptions": true } }), "switching an opt-in rule on");
+  assert.ok(!loose({ toggles: { youtube: true } }), "an explicit on for something already on");
+  const mine: Rule = { id: "youtube.mine", site: "youtube", paths: ["*"], targets: [{ css: ".a" }] };
+  assert.ok(!loose({ custom: [mine] }), "adding a rule");
+  assert.ok(!loose({ custom: [{ ...mine, targets: [{ css: ".a" }, { css: ".b" }] }] }, { ...a, custom: [mine] }), "adding a selector");
+  assert.ok(!loose({ custom: [{ ...mine, label: "Renamed", paths: ["*", "/x"] }] }, { ...a, custom: [mine] }), "renaming, adding a page");
+  const site: Site = { id: "hn", name: "HN", hosts: ["news.ycombinator.com"] };
+  assert.ok(!loose({ sites: [site] }), "adding a site");
+  assert.ok(!loose({ sites: [{ ...site, hosts: [...site.hosts, "hn.example.com"] }] }, { ...a, sites: [site] }), "adding an address");
+  const off: Settings = { ...a, toggles: { "youtube.home": false } };
+  const home = rules.find((r) => r.id === "youtube.home")!;
+  assert.ok(!loose({ overrides: { "youtube.home": { ...home, targets: [] } } }, off), "editing a rule that's off");
+  assert.ok(!loose({ toggles: {} }, off), "switching it back on");
+
+  // Anything that could block less: PIN.
+  assert.ok(loose({ toggles: { youtube: false } }), "a site switch");
+  assert.ok(loose({ toggles: { "youtube.home": false } }), "a rule switch");
+  assert.ok(loose({ toggles: { "youtube.shorts": false } }), "a parent switch takes its sub-rules");
+  assert.ok(loose({ toggles: {} }, { ...a, toggles: { "youtube.subscriptions": true } }), "dropping the on for an opt-in rule");
+  assert.ok(loose({ overrides: { "youtube.home": { ...home, targets: home.targets.slice(1) } } }), "removing a selector");
+  assert.ok(loose({ overrides: { "youtube.home": { ...home, paths: ["/nowhere"] } } }), "changing pages");
+  const tiktok = rules.find((r) => r.id === "tiktok.foryou")!;
+  assert.ok(loose({ overrides: { "tiktok.foryou": { ...tiktok, mute: false } } }), "unmuting");
+  assert.ok(loose({ custom: [] }, { ...a, custom: [mine] }), "deleting a rule");
+  assert.ok(loose({ sites: [] }, { ...a, sites: [site] }), "deleting a site");
+  assert.ok(loose({ siteOverrides: { reddit: { id: "reddit", name: "Reddit", hosts: ["www.reddit.com"] } } }), "dropping an address");
+  assert.ok(loose({ siteOverrides: { reddit: { id: "reddit", name: "Reddit", hosts: ["reddit.com", "www.reddit.com"], exclude: ["www.reddit.com"] } } }), "excluding an address");
+  assert.ok(loose({ shortsMode: "prompt" }), "the Shorts redirect");
+  assert.ok(loose({ lock: null }), "removing the lock");
+  assert.ok(loose({ lock: { ...lock, hash: "b3RoZXI=" } }), "changing the PIN");
+});
+
+test("isLock", () => {
+  assert.ok(isLock({ salt: "a", hash: "b", iterations: 1 }));
+  assert.ok(!isLock(null) && !isLock({ salt: "a", hash: "", iterations: 1 }) && !isLock({ salt: "a", hash: "b", iterations: 0.5 }));
 });

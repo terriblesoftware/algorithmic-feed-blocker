@@ -1,11 +1,12 @@
 // The manager page (options page): every site and rule, built-in or yours,
 // viewable and editable as the same kind of data.
 import { isPattern, isRule, isSite, matchPath, matchPatterns, siteFor, uncovered } from "./core.ts";
+import { MIN_PIN, UNLOCK_MIN, checkPin, isLocked, makeLock, refuses, relock, unlockFor, unlockedUntil, watchUnlock } from "./lock.ts";
 import { allRules, allSites, load, manifestHosts, save, watch } from "./settings.ts";
 import { rules as builtinRules, sites as builtinSites } from "./sites.ts";
-import { applyTheme, h, nestRules, numberField, replace, ruleOn, ruleOptions, segmented, siteOn, switchRow, validSelector } from "./ui/dom.ts";
+import { applyTheme, h, lockTip, nestRules, numberField, replace, ruleOn, ruleOptions, segmented, setLockedTip, siteOn, switchRow, validSelector } from "./ui/dom.ts";
 import type { Child } from "./ui/dom.ts";
-import type { Rule, Settings, Site, Target } from "./types.ts";
+import type { Lock, Rule, Settings, Site, Target } from "./types.ts";
 
 type Route =
   | { page: "site"; id: string }
@@ -48,11 +49,31 @@ const render = () => {
   replace(document.getElementById("app")!, nav(), h("main", { className: "content", id: "content" }, ...page()));
 };
 
-const update = (patch: Partial<Settings>, ui: Partial<State> = {}) => {
+const commit = (patch: Partial<Settings>, ui: Partial<State>) => {
   state = { ...state, ...ui, s: { ...state.s, ...patch } };
   render();
   if (Object.keys(patch).length) void save(patch);
 };
+
+// Runs `act` unless the lock refuses `patch`. The controls for such changes are disabled while
+// locked, so this is a backstop (for flows with side effects, check before acting).
+const guarded = (patch: Partial<Settings>, act: () => void) => {
+  if (refuses(state.s, { ...state.s, ...patch })) return render();
+  act();
+};
+
+// Whether the lock keeps switch `id` from going from `on` to the other way.
+const lockedSwitch = (id: string, on: boolean) => refuses(state.s, { ...state.s, toggles: { ...state.s.toggles, [id]: !on } });
+
+// A button that's disabled, with the lock tip, while the settings are locked.
+const lockable = (button: HTMLButtonElement, place: "above" | "above-start" = "above", tip?: string) => {
+  const locked = isLocked(state.s);
+  button.disabled ||= locked;
+  return lockTip(button, locked, place, tip);
+};
+setLockedTip("Settings are locked. Unlock them in General.");
+
+const update = (patch: Partial<Settings>, ui: Partial<State> = {}) => guarded(patch, () => commit(patch, ui));
 
 const toggle = (id: string, on: boolean) => update({ toggles: { ...state.s.toggles, [id]: on } });
 
@@ -136,11 +157,14 @@ const sitePage = (site: Site): Child[] => {
       h(
         "div",
         { className: "actions" },
-        h("button", { className: "secondary", textContent: "Edit site", onclick: () => go(`edit-site/${site.id}`) }),
-        user && h("button", { className: "secondary danger", textContent: "Delete site", onclick: () => deleteSite(site) })
+        lockable(h("button", { className: "secondary", textContent: "Edit site", onclick: () => go(`edit-site/${site.id}`) })),
+        user && lockable(h("button", { className: "secondary danger", textContent: "Delete site", onclick: () => deleteSite(site) }))
       )
     ),
     site.note && h("p", { className: "note" }, site.note),
+    state.s.lock &&
+      !unlockedUntil() &&
+      h("p", { className: "note" }, "Settings are locked, so anything that would unblock something is disabled. You can still switch things on and add rules. ", h("a", { href: "#general" }, "Unlock")),
     state.granted[site.id] === false &&
       h(
         "div",
@@ -151,7 +175,7 @@ const sitePage = (site: Site): Child[] => {
           onclick: () => void browser.permissions.request({ origins: needsAccess(site.hosts) }).then(refreshGranted)
         })
       ),
-    h("div", { className: "master" }, switchRow(`site-${site.id}`, `Blocking on ${site.name}`, undefined, on, (v) => toggle(site.id, v))),
+    h("div", { className: "master" }, switchRow(`site-${site.id}`, `Blocking on ${site.name}`, undefined, on, (v) => toggle(site.id, v), false, lockedSwitch(site.id, on))),
     h(
       "div",
       { className: on ? "rules" : "rules off" },
@@ -171,17 +195,19 @@ const sitePage = (site: Site): Child[] => {
           h(
             "div",
             { className: "rule-head" },
-            switchRow(`rule-${r.id}`, r.label ?? r.id, r.hint, ruleOn(r, s), (v) => toggle(r.id, v), !on),
+            switchRow(`rule-${r.id}`, r.label ?? r.id, r.hint, ruleOn(r, s), (v) => toggle(r.id, v), !on, lockedSwitch(r.id, ruleOn(r, s))),
             badge(r),
-            h("button", {
-              id: `edit-${r.id}`,
-              className: "secondary small",
-              textContent: draft && !draft.isNew && draft.rule.id === r.id ? "Close" : "Edit",
-              ariaExpanded: String(!!draft && !draft.isNew && draft.rule.id === r.id),
-              onclick: () => update({}, { draft: draft && !draft.isNew && draft.rule.id === r.id ? null : { rule: clone(r), isNew: false, error: "" } })
-            })
+            (draft && !draft.isNew && draft.rule.id === r.id ? (b: HTMLButtonElement) => b : lockable)(
+              h("button", {
+                id: `edit-${r.id}`,
+                className: "secondary small",
+                textContent: draft && !draft.isNew && draft.rule.id === r.id ? "Close" : "Edit",
+                ariaExpanded: String(!!draft && !draft.isNew && draft.rule.id === r.id),
+                onclick: () => update({}, { draft: draft && !draft.isNew && draft.rule.id === r.id ? null : { rule: clone(r), isNew: false, error: "" } })
+              })
+            )
           ),
-          ruleOn(r, s) && ruleOptions(r, s, update),
+          ruleOn(r, s) && ruleOptions(r, s, update, isLocked(s)),
           draft && !draft.isNew && draft.rule.id === r.id && editor(site, draft),
           ruleOn(r, s) && children.length > 0 && h("div", { className: "nested" }, ...children)
         )
@@ -527,29 +553,34 @@ const siteForm = (editId: string | undefined, prefillHost: string): Child[] => {
     const origins = needsAccess(list);
     void (origins.length ? browser.permissions.request({ origins }) : Promise.resolve(true)).then((granted) => {
       const dropped = existing ? needsAccess(existing.hosts).filter((o) => !origins.includes(o)) : [];
-      if (dropped.length) void browser.permissions.remove({ origins: dropped });
+      let patch: Partial<Settings>;
       if (base) {
         const siteOverrides = { ...state.s.siteOverrides };
         const { note: _, ...plain } = base;
         if (JSON.stringify(plain) === JSON.stringify(site)) delete siteOverrides[id];
         else siteOverrides[id] = site;
-        update({ siteOverrides }, { granted: { ...state.granted, [id]: granted } });
+        patch = { siteOverrides };
       } else {
-        const sites = existing ? state.s.sites.map((s) => (s.id === id ? site : s)) : [...state.s.sites, site];
-        update({ sites }, { granted: { ...state.granted, [id]: granted } });
+        patch = { sites: existing ? state.s.sites.map((s) => (s.id === id ? site : s)) : [...state.s.sites, site] };
       }
-      go(`site/${id}`);
+      guarded(patch, () => {
+        if (dropped.length) void browser.permissions.remove({ origins: dropped });
+        update(patch, { granted: { ...state.granted, [id]: granted } });
+        go(`site/${id}`);
+      });
     });
   };
 
   const resetSite = () => {
     if (!base || !existing) return;
     const dropped = needsAccess(existing.hosts);
-    if (dropped.length) void browser.permissions.remove({ origins: dropped });
     const siteOverrides = { ...state.s.siteOverrides };
     delete siteOverrides[base.id];
-    update({ siteOverrides });
-    go(`site/${base.id}`);
+    guarded({ siteOverrides }, () => {
+      if (dropped.length) void browser.permissions.remove({ origins: dropped });
+      update({ siteOverrides });
+      go(`site/${base.id}`);
+    });
   };
 
   const field = (label: Child, input: HTMLElement, hint: string) =>
@@ -587,9 +618,12 @@ const uniqueId = (base: string) => {
 const deleteSite = (site: Site) => {
   if (!confirm(`Delete ${site.name} and all its rules?`)) return;
   const toggles = Object.fromEntries(Object.entries(state.s.toggles).filter(([k]) => k !== site.id && !k.startsWith(`${site.id}.`)));
-  void browser.permissions.remove({ origins: needsAccess(site.hosts) });
-  update({ sites: state.s.sites.filter((s) => s.id !== site.id), custom: state.s.custom.filter((r) => r.site !== site.id), toggles }, { draft: null });
-  go(`site/${builtinSites[0]!.id}`);
+  const patch = { sites: state.s.sites.filter((s) => s.id !== site.id), custom: state.s.custom.filter((r) => r.site !== site.id), toggles };
+  guarded(patch, () => {
+    void browser.permissions.remove({ origins: needsAccess(site.hosts) });
+    update(patch, { draft: null });
+    go(`site/${builtinSites[0]!.id}`);
+  });
 };
 
 // ---------- general ----------
@@ -606,22 +640,153 @@ const generalPage = (): Child[] => {
       segmented("theme", "Theme", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], s.theme, (theme) => update({ theme })),
       switchRow("debug", "Debug logging", "Log active rules to the page's browser console", s.debug, (debug) => update({ debug }))
     ),
+    lockCard(),
     h(
       "div",
       { className: "card" },
       h("p", { className: "label" }, "Reset"),
-      h("p", { className: "hint" }, "Turn every built-in rule back on, undo edits, and delete your sites and rules."),
-      h("div", { className: "actions" }, h("button", {
+      h("p", { className: "hint" }, "Turn every built-in rule back on, undo edits, delete your sites and rules, and remove the lock."),
+      h("div", { className: "actions" }, lockable(h("button", {
         className: "secondary danger",
         textContent: "Reset everything",
         onclick: () => {
           if (!confirm("Reset all settings and delete your sites and rules?")) return;
-          void browser.permissions.remove({ origins: allSites(state.s).flatMap((x) => needsAccess(x.hosts)) });
-          void browser.storage.local.clear().then(() => location.reload());
+          guarded({ lock: null }, () => {
+            void browser.permissions.remove({ origins: allSites(state.s).flatMap((x) => needsAccess(x.hosts)) });
+            void browser.storage.local.clear().then(() => location.reload());
+          });
         }
-      }))
+      }), "above-start", "Settings are locked. Unlock them above first."))
     )
   ];
+};
+
+// ---------- lock ----------
+
+// What's typed into the PIN form, kept across re-renders (which happen when the lock state changes).
+const typed = { pin: "", again: "" };
+
+// A new PIN, typed twice. `onLock` gets its hash.
+const pinForm = (button: string, onLock: (lock: Lock) => void) => {
+  const input = (id: string, key: keyof typeof typed) =>
+    h("input", { id, type: "password", autocomplete: "new-password", value: typed[key], oninput: (e) => (typed[key] = (e.target as HTMLInputElement).value) });
+  const pin = input("new-pin", "pin");
+  const again = input("new-pin-again", "again");
+  const error = h("p", { className: "error", role: "alert" });
+  const submit = h("button", { type: "submit", textContent: button });
+  const field = (label: string, input: HTMLElement) => h("label", { className: "field" }, h("span", { className: "field-label" }, label), input);
+  return h(
+    "form",
+    {
+      className: "pin-form",
+      onsubmit: (e) => {
+        e.preventDefault();
+        if (pin.value.length < MIN_PIN) return void (error.textContent = `Use at least ${MIN_PIN} characters.`);
+        if (pin.value !== again.value) return void (error.textContent = "The two entries don't match.");
+        submit.disabled = true;
+        typed.pin = typed.again = "";
+        void makeLock(pin.value).then(onLock);
+      }
+    },
+    field("PIN or password", pin),
+    field("Type it again", again),
+    error,
+    h("div", { className: "actions" }, submit)
+  );
+};
+
+// What's typed into the unlock form, kept across re-renders like `typed`.
+const unlocking = { pin: "", minutes: UNLOCK_MIN };
+
+// The PIN, then one of two ways out: unlock for a while, or remove the lock.
+const unlockForm = (lock: Lock) => {
+  const pin = h("input", { id: "unlock-pin", type: "password", autocomplete: "current-password", value: unlocking.pin, oninput: () => (unlocking.pin = pin.value) });
+  const minutes = h("input", {
+    id: "unlock-minutes",
+    type: "number",
+    ariaLabel: "Minutes",
+    min: "1",
+    value: String(unlocking.minutes),
+    oninput: () => (unlocking.minutes = Math.max(1, Math.round(Number(minutes.value)) || UNLOCK_MIN))
+  });
+  const error = h("p", { className: "error", role: "alert" });
+  const unlock = h("button", { id: "unlock", type: "submit", textContent: "Unlock for" });
+  const remove = h("button", { id: "remove-lock", type: "button", className: "secondary danger", textContent: "Remove lock" });
+  // Both buttons need the PIN; a wrong one pauses them for a second, which slows down guessing.
+  const withPin = (act: () => void) => {
+    unlock.disabled = remove.disabled = true;
+    void checkPin(lock, pin.value).then((right) => {
+      if (right) {
+        unlocking.pin = "";
+        return act();
+      }
+      error.textContent = pin.value ? "That's not the PIN." : "Enter your PIN first.";
+      pin.select();
+      setTimeout(() => (unlock.disabled = remove.disabled = false), 1000);
+    });
+  };
+  remove.onclick = () =>
+    withPin(() => {
+      void relock();
+      commit({ lock: null }, {}); // the PIN was just checked, so this skips the lock's own check
+    });
+  return h(
+    "form",
+    { className: "pin-form", onsubmit: (e) => (e.preventDefault(), withPin(() => void unlockFor(unlocking.minutes))) },
+    h("label", { className: "field" }, h("span", { className: "field-label" }, "PIN"), pin),
+    error,
+    h("div", { className: "actions" }, unlock, minutes, h("span", { className: "unit" }, "minutes"), remove)
+  );
+};
+
+const lockCard = (): Child => {
+  const lock = state.s.lock;
+  const until = unlockedUntil();
+  const title = (text: string) => h("p", { className: "label" }, text, " ", helpLink("lock"));
+  if (!lock)
+    return h(
+      "div",
+      { className: "card" },
+      title("Lock settings"),
+      h(
+        "p",
+        { className: "hint" },
+        "Make it harder to switch blocking off on impulse. While locked, every switch and button that would unblock something ",
+        "is disabled, here and in the toolbar popup. Switching things on and adding sites and rules still works."
+      ),
+      h("p", { className: "callout" }, "A forgotten PIN can't be recovered. The only way out is removing the extension, which deletes all its settings."),
+      pinForm("Lock", (lock) => {
+        void relock();
+        update({ lock });
+      })
+    );
+  if (!until)
+    return h(
+      "div",
+      { className: "card" },
+      title("Settings are locked"),
+      h("p", { className: "hint" }, "Anything that would unblock something is disabled. Enter your PIN to unlock for a while, or to remove the lock."),
+      unlockForm(lock)
+    );
+  const time = new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return h(
+    "div",
+    { className: "card" },
+    title("Settings are unlocked"),
+    h("p", { className: "hint" }, `Everything can be changed until ${time}, then the lock is back.`),
+    h(
+      "div",
+      { className: "actions" },
+      h("button", { id: "lock-now", textContent: "Lock now", onclick: () => void relock() }),
+      h("button", {
+        id: "remove-lock",
+        className: "secondary danger",
+        textContent: "Remove lock",
+        onclick: () => confirm("Remove the lock? Every setting can then be changed again.") && update({ lock: null })
+      })
+    ),
+    h("details", {}, h("summary", {}, "Change PIN"), pinForm("Change PIN", (lock) => update({ lock })))
+  );
 };
 
 // ---------- import / export ----------
@@ -699,7 +864,7 @@ const ioPage = (): Child[] => {
       h(
         "div",
         { className: "actions" },
-        h("button", { textContent: "Import", onclick: doImport }),
+        lockable(h("button", { textContent: "Import", onclick: doImport }), "above-start"),
         h(
           "label",
           { className: "secondary file-button" },
@@ -732,6 +897,9 @@ void load().then((s) => {
   state = { s, route: parseRoute(location.hash), draft: null, granted: {}, notice: "" };
   render();
   void refreshGranted();
+  void watchUnlock(() => {
+    if (!state.draft) render();
+  });
   const scroll = () => {
     const r = state.route;
     if (r.page === "help" && r.anchor) document.getElementById(`help-${r.anchor}`)?.scrollIntoView();

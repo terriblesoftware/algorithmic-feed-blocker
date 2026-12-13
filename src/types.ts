@@ -39,6 +39,9 @@ export type Rule = {
 };
 
 export type Theme = "system" | "light" | "dark";
+
+// A settings lock: PBKDF2-SHA-256 of the PIN, never the PIN itself. Base64 strings.
+export type Lock = { salt: string; hash: string; iterations: number };
 export type ShortsMode = "prompt" | "home" | "watch";
 
 export type Settings = {
@@ -53,6 +56,7 @@ export type Settings = {
   debug: boolean;
   shortsMode: ShortsMode;
   shortsPromptSec: number;
+  lock: Lock | null; // while set, changes that block less need the PIN (see `loosens`)
 };
 
 // What the content script should do on a given page; computed purely by `plan`.

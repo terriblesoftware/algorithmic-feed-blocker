@@ -22,6 +22,7 @@
         <li><a href="#help/options">More options per selector</a></li>
         <li><a href="#help/recipes">Recipes</a></li>
         <li><a href="#help/json">Import, export and the rule format</a></li>
+        <li><a href="#help/lock">Locking settings</a></li>
         <li><a href="#help/troubleshooting">Troubleshooting</a></li>
         <li><a href="#help/about">About</a></li>
       </ul>
@@ -213,6 +214,60 @@
           Sites: <code>{ "id": "example-com", "name": "Example", "hosts": ["*.example.com"], "exclude": ["old.example.com"] }</code>
           (<code>exclude</code> is optional). Edits to built-in sites and rules are exported under <code>siteOverrides</code> and
           <code>overrides</code>, by id.
+        </p>
+      </section>
+
+      <section id="help-lock">
+        <h2>Locking settings</h2>
+        <p>
+          In <a href="#general">General</a>, set a PIN or password to lock the settings, so that switching blocking off
+          takes a deliberate step instead of a bored click. While locked:
+        </p>
+        <ul>
+          <li><strong>Disabled:</strong> everything that could unblock something, here and in the toolbar popup. That's
+            the switches of things that are on, the Shorts options, editing rules and sites, deleting sites, importing
+            and resetting. Hovering one says it's locked.</li>
+          <li><strong>Still works:</strong> switching sites and rules on (they then stay on), adding sites and rules,
+            picking an element on a page, exporting, and the notice, theme and debug options.</li>
+        </ul>
+        <p>
+          To change something locked, go to General, enter the PIN, and either <strong>Unlock for</strong> the number of
+          minutes you choose (5 by default), or <strong>Remove lock</strong>. While unlocked you can
+          <strong>Lock now</strong> or change the PIN; quitting Firefox locks it again. The PIN itself isn't stored, only
+          a salted hash of it (PBKDF2-SHA-256), and it can't be recovered: forgetting it means removing the extension,
+          which deletes all its settings.
+        </p>
+        <p>
+          <strong>Making it stick.</strong> The lock guards this extension's settings, not the extension itself: it can
+          still be switched off in <code>about:addons</code>, it doesn't run in private windows unless you allow it, and
+          Firefox's developer tools can edit its storage. Firefox's enterprise policies close those gaps. Save this as
+          <code>policies.json</code> in <code>/etc/firefox/policies/</code> on Linux, or in a folder named
+          <code>distribution</code> next to the Firefox program on Windows (<code>Firefox.app/Contents/Resources/distribution</code>
+          on a Mac), then restart Firefox and check <code>about:policies</code>:
+        </p>
+        <pre>{
+  "policies": {
+    "ExtensionSettings": {
+      "{172d0c9c-4c4d-4f78-8afa-02b034282b0f}": {
+        "installation_mode": "force_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/algorithmic-feed-blocker/latest.xpi",
+        "private_browsing": true
+      }
+    },
+    "DisableDeveloperTools": true,
+    "BlockAboutConfig": true
+  }
+}</pre>
+        <ul>
+          <li><code>force_installed</code> installs the extension and keeps it from being removed or disabled.</li>
+          <li><code>private_browsing</code> runs it in private windows too (Firefox 136 or later).</li>
+          <li><code>DisableDeveloperTools</code> and <code>BlockAboutConfig</code> take away the tools that could change
+            its storage or Firefox's settings behind its back.</li>
+        </ul>
+        <p>
+          Changing that file needs administrator rights, which is the point. Other browsers built on Firefox, such as
+          LibreWolf, may read policies from a different folder; see their documentation and
+          <a href="https://firefox-admin-docs.mozilla.org/" target="_blank" rel="noopener">Mozilla's policy reference</a>.
         </p>
       </section>
 
